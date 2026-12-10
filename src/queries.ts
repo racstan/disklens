@@ -593,3 +593,132 @@ export function growth(path: string, options: { limit?: number } = {}, ctx: Quer
     entries,
   };
 }
+
+// ---- tree (the Dashboard's tree table) ----
+
+export interface TreeCulprit {
+  kind: string;
+  kindName: string;
+  group: CulpritGroup;
+  stale: boolean;
+  /** A command the User can run to free it. DiskLens never runs it. */
+  command?: string;
+}
+
+export interface TreeRow {
+  name: string;
+  path: string;
+  type: Entry["type"];
+  size: number;
+  /** Folders: files and folders anywhere under it (gdu's counts; small files included). */
+  files?: number;
+  folders?: number;
+  modified?: string;
+  culprit?: TreeCulprit;
+}
+
+export interface ChildrenResult {
+  snapshot: SnapshotAge;
+  path: string;
+  sizeType: Config["sizeType"];
+  size: number;
+  files: number;
+  folders: number;
+  /** Every sub-folder and indexed file, biggest first, then the smaller files as one row. */
+  entries: TreeRow[];
+  /** Rows left out past the limit. */
+  more: number;
+}
+
+interface CulpritJoin {
+  kind: string | null;
+  project_path: string | null;
+  project_changed: number | null;
+}
+
+/** What a folder holds, for the tree table: like list, with file and folder counts and Culprit details. */
+export function children(path: string, options: { limit?: number } = {}, ctx: QueryContext = {}): ChildrenResult {
+  const r = resolve(path, ctx);
+  const dir = findDir(r, path);
+  const cutoff = staleCutoff(r);
+  const platform = r.snapshot.meta.platform;
+  const culpritOf = (row: CulpritJoin, itemPath: string): TreeCulprit | undefined => {
+    const kind = row.kind ? findKind(row.kind) : undefined;
+    if (!kind) return undefined;
+    const project = row.project_path ?? undefined;
+    return {
+      kind: kind.id,
+      kindName: kind.name,
+      group: kind.group,
+      stale: row.project_changed !== null && row.project_changed < cutoff,
+      ...(kind.command ? { command: kind.command({ path: itemPath, project, platform }) } : {}),
+    };
+  };
+  const db = r.snapshot.db;
+  const dirRows = db
+    .prepare(
+      `SELECT d.id, d.last_id, d.name, d.path, d.${r.col} AS size, d.items, d.mtime, c.kind, c.project_path, c.project_changed
+       FROM dirs d LEFT JOIN culprits c ON c.dir_id = d.id WHERE d.parent_id = ?`,
+    )
+    .all(dir.id) as unknown as Array<CulpritJoin & { id: number; last_id: number; name: string; path: string; size: number; items: number; mtime: number }>;
+  const fileRows = db
+    .prepare(
+      `SELECT f.id, f.name, f.${r.col} AS size, f.mtime, c.kind, c.project_path, c.project_changed
+       FROM files f LEFT JOIN culprits c ON c.file_id = f.id WHERE f.dir_id = ?`,
+    )
+    .all(dir.id) as unknown as Array<CulpritJoin & { id: number; name: string; size: number; mtime: number }>;
+  // A folder can carry an overlay Culprit (cloud files) and a real one; the real one wins.
+  const rows = new Map<string, TreeRow>();
+  for (const d of dirRows) {
+    const culprit = culpritOf(d, d.path);
+    const seen = rows.get(`d${d.id}`);
+    if (seen) {
+      if (culprit && !findKind(culprit.kind)?.overlay) seen.culprit = culprit;
+      continue;
+    }
+    const folders = d.last_id - d.id;
+    rows.set(`d${d.id}`, {
+      name: d.name,
+      path: d.path,
+      type: "folder",
+      size: d.size,
+      files: Math.max(0, d.items - folders - 1),
+      folders,
+      ...(d.mtime ? { modified: iso(d.mtime) } : {}),
+      ...(culprit ? { culprit } : {}),
+    });
+  }
+  for (const f of fileRows) {
+    if (rows.has(`f${f.id}`)) continue;
+    const filePath = joinPath(dir.path, f.name);
+    const culprit = culpritOf(f, filePath);
+    rows.set(`f${f.id}`, {
+      name: f.name,
+      path: filePath,
+      type: "file",
+      size: f.size,
+      ...(f.mtime ? { modified: iso(f.mtime) } : {}),
+      ...(culprit ? { culprit } : {}),
+    });
+  }
+  const entries = [...rows.values()].sort((a, b) => b.size - a.size);
+  const known = entries.reduce((sum, e) => sum + e.size, 0);
+  const folders = dir.last_id - dir.id;
+  const files = Math.max(0, dir.items - folders - 1);
+  const indexedFiles = fileRows.length;
+  const directFiles = files - entries.reduce((sum, e) => sum + (e.files ?? 0), 0);
+  if (dir.size - known > 0) {
+    entries.push({ name: "(smaller files)", path: dir.path, type: "other files", size: dir.size - known, files: Math.max(0, directFiles - indexedFiles) });
+  }
+  const limit = options.limit ?? 1000;
+  return {
+    snapshot: age(r.snapshot, r.now),
+    path: dir.path,
+    sizeType: r.config.sizeType,
+    size: dir.size,
+    files,
+    folders,
+    entries: entries.slice(0, limit),
+    more: Math.max(0, entries.length - limit),
+  };
+}

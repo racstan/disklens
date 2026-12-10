@@ -39,13 +39,27 @@ disklens config get                    # settings; disklens config set staleAgeD
 
 Every command prints a table; add `--json` to get exactly what the MCP tool of the same name returns.
 Every answer says how old its Snapshot is: scan again when it is too old. Without `--under`,
-`culprits` and `largest` answer for every scanned Root. `disklens ui` will open the Dashboard in a
-later version.
+`culprits` and `largest` answer for every scanned Root.
 
 Settings (`disklens config set <key> <value>`): `keepSnapshots` (true: save Snapshots to disk, needed
 for Growth), `sizeType` (`disk` or `apparent`), `indexMinFileSize` (bytes, default 1 MB),
 `staleAgeDays` (default 90), `ignoredFolders` (paths separated by `;` on Windows and `:` elsewhere,
 or a JSON list).
+
+## Dashboard
+
+```sh
+disklens ui                # http://localhost:4848/ (the next free port if another program has 4848)
+disklens ui --port 5000 --no-open
+```
+
+A local page that browses a Snapshot as a tree, like TreeSize: Name, Size, Files, Folders, % of parent,
+Last modified and a Culprit badge with a Stale mark on each row, loaded as you open folders. Copy a
+path or a Culprit's command, or open a folder in Explorer / Finder. Culprits (grouped by kind, Stale
+first, with how to free each), Growth since the previous Snapshot, Settings, and Rescan with
+progress. The sidebar lists drives and scanned Roots and can be collapsed. Dark by default, with a
+light theme. It listens on this computer only, shares Snapshots with the CLI and the MCP server, and
+never deletes anything. How it works: [docs/architecture/dashboard.md](docs/architecture/dashboard.md).
 
 ## MCP server
 
@@ -98,8 +112,10 @@ npm install
 npm run fetch-gdu      # download the pinned gdu release, check its SHA-256, lay out npm/gdu-*/
 npm run typecheck
 npm test
-npm run build
+npm run build          # also bundles the Dashboard page (src/ui) into dist/ui
 ```
+
+`npm run dev:ui` rebuilds the page on change while `node dist/cli.js ui` runs.
 
 `npm run fetch-gdu -- --current` lays out only this computer's platform. The gdu version and the
 checksums are pinned in `scripts/lib/gdu-release.ts`; the binaries are never committed.
