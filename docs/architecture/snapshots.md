@@ -30,3 +30,6 @@ How a Scan becomes a Snapshot that answers questions in milliseconds. Words as i
 ## Settings (`src/config.ts`)
 
 `<data>/config.json`: `keepSnapshots`, `sizeType`, `indexMinFileSize` (1 MB), `staleAgeDays` (90), `ignoredFolders`. `<data>` is `%LOCALAPPDATA%\disklens` on Windows and `~/.local/share/disklens` elsewhere, or `DISKLENS_DATA_DIR`.
+
+## Drive kinds (`src/drives.ts`)
+`listDrives` tags each drive `kind: local | removable | network`, `rotational` (a spinning HDD only) and a `note` for network drives. Windows: one cached `powershell.exe` call (Win32_LogicalDisk DriveType and ProviderName, Get-Partition to Get-PhysicalDisk MediaType). Linux: `/proc/mounts` fstype plus `/sys/class/block/<dev>/queue/rotational` (parent device for partitions). macOS: `mount` output. Parsers are pure functions; any failure means `local`. A `\\wsl...` share is already counted in the WSL disk image, so scanning it double-counts. A Root on a rotational drive (`driveForRoot`) is scanned with gdu's `--sequential`. `--all-drives` skips network drives and reports them as `skipped`.

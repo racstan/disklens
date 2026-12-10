@@ -34,3 +34,5 @@ in `GLOSSARY.md`; look and feel from `DESIGN.md` (copied from racstan/design-md)
 - Theme: follows the system by default; System / Light / Dark in localStorage `disklens.theme`, applied before paint.
 
 Tests: `test/dashboard.test.ts` (API, reveal rules, host/origin checks), `test/ui.test.ts`.
+
+Drives: network drives sit behind a collapsed "Show network drives" toggle in the sidebar, with a Network badge and the note as tooltip; selecting one with no Snapshot shows the note and needs a second click to Scan. HDDs get an "HDD" badge.

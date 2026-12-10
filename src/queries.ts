@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { statfsSync } from "node:fs";
 import { type Config, loadConfig } from "./config.js";
 import { CULPRIT_KINDS, type CulpritGroup, findKind } from "./culprits/kinds.js";
+import { type DriveKind, detectDrives } from "./drives.js";
 import { normalizeRoot } from "./roots.js";
 import { type Snapshot, SnapshotStore } from "./snapshot/store.js";
 
@@ -128,10 +129,21 @@ export interface Drive {
   total: number;
   free: number;
   used: number;
+  /** Network drives are slow to scan and can double-count; removable ones are USB sticks and the like. */
+  kind: DriveKind;
+  /** True only for a spinning hard drive (it scans faster with gdu's sequential mode). */
+  rotational?: boolean;
+  /** Why a drive needs care (network drives). */
+  note?: string;
 }
 
-/** The computer's drives with their size and free space. */
+/** The computer's drives with their size and free space, and what kind each is. */
 export function listDrives(platform = process.platform): Drive[] {
+  const info = detectDrives(platform);
+  return listDrivesRaw(platform).map((d) => ({ ...d, ...(info.get(d.mount) ?? {}) }));
+}
+
+function listDrivesRaw(platform: string): Drive[] {
   const drives: Drive[] = [];
   if (platform === "win32") {
     for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
@@ -139,7 +151,7 @@ export function listDrives(platform = process.platform): Drive[] {
         const s = statfsSync(`${letter}:\\`);
         const total = s.blocks * s.bsize;
         const free = s.bavail * s.bsize;
-        if (total > 0) drives.push({ mount: `${letter}:\\`, total, free, used: total - free });
+        if (total > 0) drives.push({ mount: `${letter}:\\`, total, free, used: total - free, kind: "local" });
       } catch {
         // No drive with this letter.
       }
@@ -166,7 +178,7 @@ export function parseDf(out: string): Drive[] {
     if (!m) continue;
     const [, fs, total, used, free, mount] = m;
     if (PSEUDO_FS.has(fs!) || fs!.startsWith("map ") || PSEUDO_MOUNTS.test(mount!)) continue;
-    drives.push({ mount: mount!, total: Number(total) * 1024, used: Number(used) * 1024, free: Number(free) * 1024 });
+    drives.push({ mount: mount!, total: Number(total) * 1024, used: Number(used) * 1024, free: Number(free) * 1024, kind: "local" });
   }
   return drives;
 }

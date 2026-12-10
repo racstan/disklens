@@ -26,6 +26,7 @@ import {
   type QueryContext,
   type SnapshotAge,
 } from "./queries.js";
+import { driveForRoot } from "./drives.js";
 import { normalizeRoot } from "./roots.js";
 import { RootNotFoundError, type ScanProgress, type ScanResult, scan } from "./scan.js";
 import { type Snapshot, SnapshotStore } from "./snapshot/store.js";
@@ -56,6 +57,8 @@ export interface ScanJob {
 
 export interface ScansResult {
   scans: ScanJob[];
+  /** All-drives only: network drives left out, because scanning them is slow and can double-count. */
+  skipped?: Array<{ mount: string; reason: string }>;
 }
 
 export interface ScanRequest {
@@ -118,9 +121,18 @@ export class DiskLens {
 
   // ---- scan ----
 
+  /** The network drives an all-drives request leaves out. */
+  private skippedDrives(request: ScanRequest): ScansResult["skipped"] {
+    if (!request.allDrives) return undefined;
+    const skipped = listDrives()
+      .filter((d) => d.kind === "network")
+      .map((d) => ({ mount: d.mount, reason: d.note ?? "Network drive" }));
+    return skipped.length > 0 ? skipped : undefined;
+  }
+
   /** The Roots a request covers: one folder, or every drive. */
   scanRoots(request: ScanRequest): string[] {
-    if (request.allDrives) return listDrives().map((d) => d.mount);
+    if (request.allDrives) return listDrives().filter((d) => d.kind !== "network").map((d) => d.mount);
     if (!request.path) throw new Error("Give a folder or drive to scan, or ask for all drives.");
     const root = normalizeRoot(request.path);
     let isDir = false;
@@ -159,7 +171,8 @@ export class DiskLens {
       waits.push(live.done);
     }
     const scans = roots.map((r) => this.jobOf(r));
-    return { scans, done: Promise.all(waits).then(() => undefined) };
+    const skipped = this.skippedDrives(request);
+    return { scans, ...(skipped && { skipped }), done: Promise.all(waits).then(() => undefined) };
   }
 
   private async runJob(live: LiveJob, onProgress?: (progress: ScanProgress) => void): Promise<void> {
@@ -171,6 +184,7 @@ export class DiskLens {
       result = await this.scanner(job.root, {
         store: this.store,
         config: this.config(),
+        sequential: this.onSpinningDrive(job.root),
         onProgress: (p) => {
           Object.assign(job, { phase: p.phase, items: p.items, expectedItems: p.expectedItems });
           onProgress?.(p);
@@ -188,6 +202,15 @@ export class DiskLens {
       items: result.snapshot.meta.items,
       unreadable: result.unreadable,
     });
+  }
+
+  /** Whether a Root is on a spinning hard drive, where gdu's sequential mode is much faster. */
+  private onSpinningDrive(root: string): boolean {
+    try {
+      return driveForRoot(root, listDrives())?.rotational === true;
+    } catch {
+      return false;
+    }
   }
 
   private otherJob(lock: ScanLockInfo): ScanJob {

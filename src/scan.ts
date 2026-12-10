@@ -29,6 +29,8 @@ export interface ScanOptions {
   /** How often progress is reported, in ms (default 500). */
   progressIntervalMs?: number;
   gduPath?: string;
+  /** Use gdu's sequential mode (for a spinning hard drive). */
+  sequential?: boolean;
 }
 
 export interface ScanResult {
@@ -69,7 +71,7 @@ export async function scan(rootInput: string, options: ScanOptions = {}): Promis
     if (options.onProgress) timer = setInterval(report, options.progressIntervalMs ?? 500);
     report();
 
-    const gdu = runGdu(root, { ignoredFolders: config.ignoredFolders, gduPath: options.gduPath });
+    const gdu = runGdu(root, { ignoredFolders: config.ignoredFolders, gduPath: options.gduPath, sequential: options.sequential });
     gdu.done.catch(() => undefined); // awaited below; this only keeps an early failure from going unhandled
     const raw = prepared.jsonPath ? createWriteStream(prepared.jsonPath) : undefined;
     gdu.stdout.setEncoding("utf8");
