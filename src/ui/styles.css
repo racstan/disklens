@@ -1339,3 +1339,4 @@ button.th:hover {
 .side-entry:hover .side-item, .side-entry:focus-within .side-item { padding-right: 36px; }
 .btn.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
 .side-group { display: block; margin: 4px 0; font-size: 11px; }
+.scan-error.block { display: flex; margin-bottom: 6px; }

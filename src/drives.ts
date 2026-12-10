@@ -1,7 +1,7 @@
 // What kind each drive is: local, removable or network, and whether it spins. Network drives are slow
 // to scan and can double-count (the WSL share), and spinning hard drives scan much faster with gdu's
 // --sequential. Detection never fails a caller: any error means "local, not rotational".
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 export type DriveKind = "local" | "removable" | "network";
@@ -139,27 +139,54 @@ $rows = @(Get-CimInstance Win32_LogicalDisk | ForEach-Object {
 ConvertTo-Json -InputObject $rows -Compress
 `;
 
-let cached: Map<string, DriveKindInfo> | undefined;
+/**
+ * Detection is cached. After a minute a fresh detection starts in the background (the stale answer is
+ * used meanwhile), so a drive plugged in or mapped later is seen without a restart, and the server never
+ * waits on PowerShell again after the first time.
+ */
+const CACHE_MS = 60_000;
+let cached: { at: number; info: Map<string, DriveKindInfo> } | undefined;
+let refreshing = false;
 
-/** Drive info by mount, for this computer. Cached for the life of the process; empty when detection fails. */
-export function detectDrives(platform: string = process.platform): Map<string, DriveKindInfo> {
-  const usesCache = platform === process.platform;
-  if (usesCache && cached) return cached;
-  let result = new Map<string, DriveKindInfo>();
+function windowsArgs(): string[] {
+  return ["-NoProfile", "-Command", WINDOWS_SCRIPT];
+}
+
+function detectNow(platform: string): Map<string, DriveKindInfo> {
   try {
     if (platform === "win32") {
-      const json = execFileSync("powershell.exe", ["-NoProfile", "-Command", WINDOWS_SCRIPT], { encoding: "utf8", timeout: 20_000, windowsHide: true });
-      result = parseWindowsDrives(json);
-    } else if (platform === "linux") {
-      result = linuxDrives(readFileSync("/proc/mounts", "utf8"));
-    } else if (platform === "darwin") {
-      result = macDrives(execFileSync("mount", { encoding: "utf8", timeout: 10_000 }));
+      return parseWindowsDrives(execFileSync("powershell.exe", windowsArgs(), { encoding: "utf8", timeout: 20_000, windowsHide: true }));
     }
+    if (platform === "linux") return linuxDrives(readFileSync("/proc/mounts", "utf8"));
+    if (platform === "darwin") return macDrives(execFileSync("mount", { encoding: "utf8", timeout: 10_000 }));
   } catch {
     // Fall back to "local" for every drive.
   }
-  if (usesCache) cached = result;
-  return result;
+  return new Map();
+}
+
+function refreshInBackground(platform: string): void {
+  if (refreshing) return;
+  refreshing = true;
+  const done = (info: Map<string, DriveKindInfo> | undefined) => {
+    refreshing = false;
+    cached = { at: Date.now(), info: info && info.size > 0 ? info : (cached?.info ?? new Map()) };
+  };
+  if (platform !== "win32") {
+    done(detectNow(platform)); // Cheap off Windows: a file read or one quick command.
+    return;
+  }
+  execFile("powershell.exe", windowsArgs(), { encoding: "utf8", timeout: 20_000, windowsHide: true }, (error, stdout) => {
+    done(error ? undefined : parseWindowsDrives(stdout));
+  });
+}
+
+/** Drive info by mount, for this computer; empty when detection fails. */
+export function detectDrives(platform: string = process.platform): Map<string, DriveKindInfo> {
+  if (platform !== process.platform) return detectNow(platform);
+  if (!cached) cached = { at: Date.now(), info: detectNow(platform) };
+  else if (Date.now() - cached.at >= CACHE_MS) refreshInBackground(platform);
+  return cached.info;
 }
 
 /** The drive a Root is on: its letter on Windows, else the longest mount prefix. */

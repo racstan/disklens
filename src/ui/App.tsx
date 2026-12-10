@@ -222,7 +222,7 @@ export function App() {
           action={!scanning && <button type="button" className={`btn primary ${armedScan ? "armed" : ""}`} onBlur={() => setArmed(undefined)}
             onClick={() => scanClick(root)}>
             <Icon name="scan" size={15} />{armedScan ? "Click again to scan anyway" : `Scan ${root}`}</button>}>
-          {rootDrive?.kind === "network" && !scanning && <span className="scan-error"><Icon name="warning" size={14} />{rootDrive.note} </span>}
+          {rootDrive?.kind === "network" && !scanning && <span className="scan-error block"><Icon name="warning" size={14} />{rootDrive.note}.</span>}
           {scanning
             ? "The tree appears here when the Scan is done."
             : job?.status === "failed"
@@ -309,7 +309,7 @@ export function App() {
               </button>
             )}
           </div>
-          {snapshots.length === 0 && <div className="label side-empty">None yet</div>}
+          {overview && snapshots.length === 0 && <div className="label side-empty">None yet</div>}
           {snapshots.map((s) => {
             const busy = scans.some((j) => same(j.root, s.root) && active(j));
             return (
