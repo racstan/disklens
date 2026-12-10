@@ -177,10 +177,34 @@ export class SnapshotStore {
     return total;
   }
 
-  /** Deletes every saved Snapshot (DiskLens's own files only), e.g. after Keep Snapshots is switched off. */
+  /** Deletes every Snapshot, saved and in memory (DiskLens's own files only). */
   deleteSaved(): void {
-    this.closeAll(false);
+    this.closeAll(true);
     rmSync(join(this.dataDir, "snapshots"), { recursive: true, force: true });
+  }
+
+  /** Forgets one Root: deletes its Snapshots, saved and in memory (DiskLens's own files only). True if it had any. */
+  forget(root: string): boolean {
+    const key = rootKey(root);
+    const dir = this.folder(root);
+    let had = false;
+    const mem = this.memory.get(key);
+    if (mem) {
+      mem.db.close();
+      this.memory.delete(key);
+      had = true;
+    }
+    for (const [file, snap] of this.open) {
+      if (file.startsWith(dir)) {
+        snap.db.close();
+        this.open.delete(file);
+      }
+    }
+    if (existsSync(dir)) {
+      had = true;
+      rmSync(dir, { recursive: true, force: true });
+    }
+    return had;
   }
 
   /** Closes open Snapshot files (and in-memory ones too when `memory` is true). */

@@ -257,6 +257,28 @@ export class DiskLens {
     return locks;
   }
 
+  // ---- forgetting Snapshots (DiskLens's own files; never the User's) ----
+
+  private assertNoScan(root?: string): void {
+    const busy = this.scanStatus().scans.filter((s) => (s.status === "running" || s.status === "queued") && (!root || s.root.toLowerCase() === root.toLowerCase()));
+    if (busy.length > 0) throw new Error(`A Scan of ${busy[0]!.root} is running. Try again when it has finished.`);
+  }
+
+  /** Deletes the Snapshots of one Root, so it leaves the saved Roots. */
+  forget(path: string): { root: string; forgotten: boolean; savedSize: number } {
+    const root = normalizeRoot(path);
+    this.assertNoScan(root);
+    const forgotten = this.store.forget(root);
+    return { root, forgotten, savedSize: this.store.savedSize() };
+  }
+
+  /** Deletes the Snapshots of every Root. */
+  forgetAll(): { savedSize: number } {
+    this.assertNoScan();
+    this.store.deleteSaved();
+    return { savedSize: this.store.savedSize() };
+  }
+
   // ---- questions ----
 
   overview(root?: string): Overview | OverviewWithoutRoot {

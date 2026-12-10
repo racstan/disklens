@@ -10,7 +10,7 @@ in `GLOSSARY.md`; look and feel from `DESIGN.md` (copied from racstan/design-md)
   after it (another program, such as aiusagedashboard, may hold 4848). Opens the browser.
 - `server.ts` is plain `node:http` on 127.0.0.1. It serves `dist/ui` and a JSON API:
   `GET /api/info | overview | children?path= | culprits?root= | growth?root= | scans | settings`,
-  `POST /api/scan | settings | snapshots/delete-saved | reveal`.
+  `POST /api/scan | settings | snapshots/delete-saved | snapshots/forget | reveal`. Forget and delete-saved remove only DiskLens's own Snapshots; the sidebar's bin and "Clear all" and Settings' "Delete all" ask for a second click.
 - Safety: requests must be addressed to localhost (DNS rebinding); POSTs must be JSON and, when the
   browser sends an Origin, from the page's own origin (no cross-site posts). `reveal` opens only a
   folder in a Snapshot, or a file whose folder is in one, that still exists (Explorer `/select`,

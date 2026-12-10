@@ -19,6 +19,7 @@ Usage: disklens <command> [options]
   culprits                 known space users (node_modules, caches, ...)  [--under path] [--kind id] [--stale] [--limit n]
   largest                  the biggest files (or --folders)                [--under path] [--limit n] [--depth n]
   growth <root>            what grew since the previous Snapshot           [--limit n]
+  forget <root>            delete DiskLens's saved Snapshots of a Root     [--all for every Root]
   config get [key]         show the settings
   config set <key> <value> change a setting (keepSnapshots, sizeType, indexMinFileSize, staleAgeDays, ignoredFolders)
   ui                       open the Dashboard in the browser                [--port n] [--no-open]
@@ -224,6 +225,21 @@ export async function runCommand(argv: string[], io: Io = processIo, lens = new 
           return 0;
         }
         throw new UsageError("Usage: disklens config get [key] | disklens config set <key> <value>");
+      }
+
+      case "forget": {
+        const { values, positionals } = parse(rest, { all: { type: "boolean" } });
+        if (values.all) {
+          if (positionals.length > 0) throw new UsageError("Give a Root or --all, not both.");
+          const result = lens.forgetAll();
+          if (values.json) io.out(JSON.stringify(result, null, 2));
+          else io.out("Deleted every Snapshot. DiskLens has no saved Roots now.");
+          return 0;
+        }
+        const result = lens.forget(needPath(positionals, "Root to forget"));
+        if (values.json) io.out(JSON.stringify(result, null, 2));
+        else io.out(result.forgotten ? `Deleted the Snapshots of ${result.root}.` : `There were no Snapshots of ${result.root}.`);
+        return 0;
       }
 
       case "ui": {

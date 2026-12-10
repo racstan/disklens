@@ -103,6 +103,19 @@ describe("disklens CLI", () => {
     expect(JSON.parse(r.stdout).snapshots[0]).toMatchObject({ root: ROOT, age: "3 hours ago" });
   });
 
+  it("forgets one Root or all of them", async () => {
+    const { store, lens } = setup();
+    snapshotOf(store, tree());
+    const r = await run(lens, "forget", ROOT);
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toContain("Deleted the Snapshots of");
+    expect((await run(lens, "forget", ROOT)).stdout).toContain("There were no Snapshots");
+    snapshotOf(store, tree());
+    expect(JSON.parse((await run(lens, "forget", "--all", "--json")).stdout)).toEqual({ savedSize: 0 });
+    expect((await run(lens, "overview")).stdout).toContain("No Snapshots yet");
+    expect((await run(lens, "forget", ROOT, "--all")).code).toBe(2);
+  });
+
   it("shows Growth between the last two Snapshots", async () => {
     const { store, lens } = setup(DAY0 * 1000 + 2 * DAY * 1000);
     snapshotOf(store, tree());

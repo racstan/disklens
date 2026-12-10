@@ -42,6 +42,8 @@ export function App() {
   const [scans, setScans] = useState<ScanJob[]>([]);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [newRoot, setNewRoot] = useState<string>();
+  // Forgetting asks twice: the first click arms it ("all" for every Root), the second deletes.
+  const [armed, setArmed] = useState<string>();
   const wasActive = useRef(new Set<string>());
 
   const refresh = useCallback(() => {
@@ -140,6 +142,23 @@ export function App() {
       const job = r.scans[0];
       if (job) choose(job.root);
       toast(job?.otherProcess ? `${job.root} is already being scanned by another DiskLens program` : `Scanning ${job?.root ?? path}`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+
+  const forget = async (r: string | "all") => {
+    if (armed !== r) {
+      setArmed(r);
+      return;
+    }
+    setArmed(undefined);
+    try {
+      if (r === "all") await api.deleteSaved();
+      else await api.forget(r);
+      toast(r === "all" ? "Every Snapshot deleted" : `Snapshots of ${r} deleted`);
+      setSettingsVersion((v) => v + 1);
+      refresh();
     } catch (e) {
       toast((e as Error).message, true);
     }
@@ -255,19 +274,36 @@ export function App() {
           })}
         </div>
         <div className="side-section">
-          <h3 className="label">Saved Roots</h3>
+          <div className="label side-head">
+            <h3>Saved Roots</h3>
+            {snapshots.length > 0 && (
+              <button type="button" className={`link-btn ${armed === "all" ? "armed" : ""}`} onClick={() => forget("all")} onBlur={() => setArmed(undefined)}
+                title="Delete DiskLens's Snapshots of every Root (your folders are not touched)">
+                {armed === "all" ? "Click again to clear" : "Clear all"}
+              </button>
+            )}
+          </div>
           {snapshots.length === 0 && <div className="label side-empty">None yet</div>}
           {snapshots.map((s) => {
             const busy = scans.some((j) => same(j.root, s.root) && active(j));
             return (
-              <button key={s.root} type="button" className={`side-item ${root && same(root, s.root) ? "on" : ""}`} title={`${s.root}: ${bytes(s.size)}, ${s.age}`}
-                onClick={() => choose(s.root)}>
-                <Icon name="folder" size={16} />
-                <span className="label side-main">
-                  <span className="side-row"><span className="mono side-path">{s.root}</span>{busy && <span className="live-dot" title="Scanning" />}</span>
-                  <span className="side-meta">{bytes(s.size)} · {shortAge(s.age)}</span>
-                </span>
-              </button>
+              <div key={s.root} className="side-entry">
+                <button type="button" className={`side-item ${root && same(root, s.root) ? "on" : ""}`} title={`${s.root}: ${bytes(s.size)}, ${s.age}`}
+                  onClick={() => choose(s.root)}>
+                  <Icon name="folder" size={16} />
+                  <span className="label side-main">
+                    <span className="side-row"><span className="mono side-path">{s.root}</span>{busy && <span className="live-dot" title="Scanning" />}</span>
+                    <span className="side-meta">{armed === s.root ? "Click the bin again to forget" : `${bytes(s.size)} · ${shortAge(s.age)}`}</span>
+                  </span>
+                </button>
+                {!busy && (
+                  <button type="button" className={`label forget-btn ${armed === s.root ? "armed" : ""}`} onClick={() => forget(s.root)} onBlur={() => setArmed(undefined)}
+                    aria-label={armed === s.root ? `Confirm: forget ${s.root}` : `Forget ${s.root}`}
+                    title={armed === s.root ? "Click again to delete its Snapshots" : "Forget this Root (deletes DiskLens's Snapshots of it; your folders are not touched)"}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                )}
+              </div>
             );
           })}
           {newRoot === undefined ? (

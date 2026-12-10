@@ -1321,3 +1321,19 @@ button.th:hover {
 .scan-error { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--danger); }
 .scan-error .icon { flex: none; margin-top: 2px; }
 @media (max-width: 640px) { .hide-phone { display: none; } }
+
+/* ---- forgetting Roots */
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; padding-right: 4px; }
+.side-section .side-head h3 { margin: 0; }
+.link-btn { border: 0; background: none; padding: 2px 4px; border-radius: 4px; font-size: 11px; color: var(--text); text-decoration: underline; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.link-btn.armed, .forget-btn.armed { color: var(--danger); font-weight: 600; }
+.side-entry { position: relative; }
+.forget-btn {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 26px; height: 26px;
+  border: 0; border-radius: 6px; background: none; color: var(--text); opacity: 0; cursor: pointer;
+}
+.side-entry:hover .forget-btn, .forget-btn:focus-visible, .forget-btn.armed { opacity: 1; }
+.forget-btn:hover { background: var(--hover); }
+.forget-btn.armed { background: color-mix(in srgb, var(--danger) 18%, transparent); }
+@media (hover: none) { .forget-btn { opacity: 1; } }
+.side-entry:hover .side-item, .side-entry:focus-within .side-item { padding-right: 36px; }

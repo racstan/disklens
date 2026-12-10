@@ -12,6 +12,7 @@ export function SettingsView({ onChanged }: { onChanged: () => void }) {
   const [settings, setSettings] = useState<Settings>();
   const [error, setError] = useState<string>();
   const [offerDelete, setOfferDelete] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [draft, setDraft] = useState({ minMb: "", staleDays: "", ignored: "" });
 
   const take = (s: Settings) => {
@@ -110,6 +111,34 @@ export function SettingsView({ onChanged }: { onChanged: () => void }) {
             <div className="form-help mono">{settings.dataDir}</div>
           </div>
           <span className="form-value">{bytes(settings.savedSize)}</span>
+        </div>
+        <div className="form-row">
+          <div>
+            <div className="form-label">Delete all Snapshots</div>
+            <div className="form-help">
+              Forgets every saved Root. This removes only DiskLens's own files; your folders are not touched. To forget one Root, use the bin next
+              to it in the sidebar.
+            </div>
+          </div>
+          <button type="button" className="btn danger" disabled={settings.savedSize === 0}
+            onClick={async () => {
+              if (!confirmAll) {
+                setConfirmAll(true);
+                return;
+              }
+              setConfirmAll(false);
+              try {
+                const r = await api.deleteSaved();
+                setSettings({ ...settings, savedSize: r.savedSize });
+                toast("Every Snapshot deleted");
+                onChanged();
+              } catch (e) {
+                toast((e as Error).message, true);
+              }
+            }}
+            onBlur={() => setConfirmAll(false)}>
+            {confirmAll ? "Click again to delete" : "Delete all"}
+          </button>
         </div>
       </section>
 
