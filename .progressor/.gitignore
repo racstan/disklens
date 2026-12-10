@@ -3,3 +3,6 @@ checkup/
 
 # The plan's history, for undoing changes, stays on this computer
 history/
+
+# Screenshots and recordings your AI shows you stay on this computer
+pictures/
