@@ -11,6 +11,16 @@
   "bugs": {
     "url": "https://github.com/racstan/disklens/issues"
   },
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/racstan"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://buymeacoffee.com/rachitasthana"
+    }
+  ],
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "bin": {
