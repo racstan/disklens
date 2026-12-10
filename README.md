@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/racstan/disklens/main/assets/logo-dark.png">
+    <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/logo-light.png" alt="DiskLens logo: a lens over a tree of folders" width="160">
+  </picture>
+</p>
+
 # DiskLens
 
 Explains where your disk space went, for people and AI agents: a CLI, an MCP server and a local
