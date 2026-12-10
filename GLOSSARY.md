@@ -13,7 +13,7 @@ An AI program that asks DiskLens about disk space, through the MCP server or the
 _Avoid_: bot, assistant, model
 
 **Root**
-The folder or drive a Scan starts from, such as `C:\` or `C:\Users\astha\Programming`.
+The folder or drive a Scan starts from, such as `C:\` or `C:\Users\ana\Programming`.
 _Avoid_: target, base path
 
 **Scan**

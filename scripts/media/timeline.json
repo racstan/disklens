@@ -1,0 +1,29 @@
+{
+  "note": "Chapter order, label and captions. Times are seconds from the start of the chapter's footage (after the trim). A chapter plays for the length of its footage.",
+  "chapters": [
+    { "id": "intro", "label": "DiskLens", "captions": [
+      { "from": 1.0, "to": 6.2, "text": "DiskLens explains where your disk space went." } ] },
+    { "id": "problem", "label": "The problem", "captions": [
+      { "from": 1.2, "to": 7.6, "text": "A nearly full drive is easy to see. The reason is not." } ] },
+    { "id": "cli", "label": "1  Command line", "captions": [
+      { "from": 0.8, "to": 7.4, "text": "Type a command and get the answer. overview lists your drives and how old each scan is." },
+      { "from": 8.0, "to": 18.6, "text": "culprits adds up the known space users, such as Docker, caches and old projects, and tells you how to free each." },
+      { "from": 19.2, "to": 28.6, "text": "growth shows which folders grew since the last scan." } ] },
+    { "id": "mcp", "label": "2  For AI agents (MCP)", "captions": [
+      { "from": 0.6, "to": 4.0, "text": "Ask your AI agent in plain words." },
+      { "from": 4.4, "to": 12.0, "text": "It calls DiskLens's tools and gets the real numbers." },
+      { "from": 12.6, "to": 21.0, "text": "Then it explains them. DiskLens only reads, so nothing is deleted." },
+      { "from": 21.8, "to": 30.4, "text": "Add it with one line in Claude Code, Claude Desktop, Cursor or VS Code." } ] },
+    { "id": "dashboard", "label": "3  Web Dashboard", "captions": [
+      { "from": 0.8, "to": 9.6, "text": "The Tree shows every folder with its size and its share of the parent." },
+      { "from": 10.2, "to": 16.4, "text": "Badges mark Culprits. Stale means the project has not changed for 90 days." },
+      { "from": 17.4, "to": 28.0, "text": "Culprits groups them by kind, with how to free each one." },
+      { "from": 29.4, "to": 41.0, "text": "Growth shows what grew since the last scan. Click a folder to go deeper." },
+      { "from": 41.8, "to": 46.8, "text": "Light or dark theme." },
+      { "from": 47.6, "to": 52.4, "text": "Settings: stale age, folders to skip and Snapshots." } ] },
+    { "id": "how", "label": "How it works", "captions": [
+      { "from": 1.0, "to": 9.6, "text": "gdu scans the drive, DiskLens saves a Snapshot and applies its Culprit rules." } ] },
+    { "id": "outro", "label": "Try it", "captions": [
+      { "from": 1.0, "to": 6.2, "text": "Free for noncommercial use. Install it and ask where your space went." } ] }
+  ]
+}
