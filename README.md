@@ -12,8 +12,10 @@ dashboard in one npm package. DiskLens is read-only: it never deletes anything (
 [docs/adr/0002](docs/adr/0002-read-only.md)).
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.mp4"><img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/thumbnail.png" alt="DiskLens: the CLI, the MCP server for AI agents and the web Dashboard. Click to watch the 35 s demo video." width="960"></a>
+  <a href="https://youtu.be/d4GuRx1njQQ"><img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/thumbnail.png" alt="DiskLens: the CLI, the MCP server for AI agents and the web Dashboard. Click to watch the 2-minute tour on YouTube." width="960"></a>
 </p>
+
+<p align="center"><a href="https://youtu.be/d4GuRx1njQQ">Watch the 2-minute tour on YouTube</a></p>
 
 ## Install
 
@@ -169,6 +171,8 @@ npm run build          # also bundles the Dashboard page (src/ui) into dist/ui
 checksums are pinned in `scripts/lib/gdu-release.ts`; the binaries are never committed.
 
 The README screenshots, GIF and video are recorded from a made-up drive: [scripts/demo/README.md](scripts/demo/README.md).
+
+Releasing to npm (all seven packages, one version): [docs/architecture/release.md](docs/architecture/release.md).
 
 ## Licence
 
