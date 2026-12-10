@@ -1,0 +1,60 @@
+{
+  "name": "disklens",
+  "version": "0.0.1",
+  "description": "Explains where your disk space went, for people and AI agents: a CLI, an MCP server and a local dashboard, built on gdu. Read-only: it never deletes anything.",
+  "author": "Rachit Asthana",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/racstan/disklens.git"
+  },
+  "homepage": "https://github.com/racstan/disklens#readme",
+  "bugs": {
+    "url": "https://github.com/racstan/disklens/issues"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "bin": {
+    "disklens": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "fetch-gdu": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/fetch-gdu.ts",
+    "start": "node dist/cli.js",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "disk",
+    "disk-usage",
+    "disk-space",
+    "gdu",
+    "mcp",
+    "model-context-protocol",
+    "agent"
+  ],
+  "optionalDependencies": {
+    "@disklens/gdu-darwin-arm64": "0.0.1",
+    "@disklens/gdu-darwin-x64": "0.0.1",
+    "@disklens/gdu-linux-arm64": "0.0.1",
+    "@disklens/gdu-linux-x64": "0.0.1",
+    "@disklens/gdu-win32-arm64": "0.0.1",
+    "@disklens/gdu-win32-x64": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
