@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!-- The README / video thumbnail: one picture of the three ways in (CLI, MCP, Dashboard).
+     Rendered to assets/demo/thumbnail.png by thumbnail.mjs at 1280x720 (2x). Numbers come from the
+     made-up demo drive (make-demo-tree.ps1). -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg:#fbf7ea; --ink:#14191d; --teal:#0f766e; --teal-soft:#d5f5ef; --muted:#5b6670; --warn:#b45309;
+    --font: "Segoe UI", system-ui, sans-serif; --mono: "Cascadia Code", Consolas, monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 720px; background: var(--bg); font-family: var(--font); color: var(--ink); overflow: hidden; position: relative; }
+  .grid-bg { position: absolute; inset: 0; background-image: radial-gradient(#14191d14 1px, transparent 1px); background-size: 22px 22px; }
+  header { position: absolute; left: 56px; top: 40px; display: flex; align-items: center; gap: 22px; }
+  header img { width: 104px; height: 104px; }
+  h1 { font-size: 64px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; }
+  .tag { font-size: 23px; color: var(--muted); margin-top: 8px; }
+  .tag b { color: var(--ink); font-weight: 600; }
+  .install { position: absolute; right: 56px; top: 62px; font-family: var(--mono); font-size: 20px; background: var(--ink); color: #f2f5f7;
+    padding: 12px 18px; border-radius: 10px; box-shadow: 4px 4px 0 var(--teal); }
+  .install span { color: #2dd4bf; }
+  .card { position: absolute; border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); overflow: hidden; background: #fff; }
+  .label { position: absolute; z-index: 2; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+    background: var(--teal); color: #fff; padding: 5px 12px; border-radius: 8px; border: 2px solid var(--ink); }
+  .label small { font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .9; margin-left: 4px; font-size: 14px; }
+  /* CLI */
+  .cli { left: 56px; top: 205px; width: 500px; height: 232px; background: #0b0f12; color: #e6edf0; font-family: var(--mono); font-size: 14px; padding: 30px 18px 0; line-height: 1.55; white-space: pre; }
+  .cli .p { color: #2dd4bf; } .cli .dim { color: #7c8a94; } .cli .w { color: #fbbf24; } .cli .h { color: #f2f5f7; font-weight: 700; }
+  /* MCP */
+  .mcp { left: 56px; top: 474px; width: 500px; height: 210px; padding: 30px 20px 0; font-size: 16px; background: #fff; }
+  .msg { padding: 9px 13px; border-radius: 12px; margin-bottom: 9px; line-height: 1.35; }
+  .you { background: var(--teal-soft); margin-left: 130px; border: 1.5px solid #0f766e55; }
+  .tool { font-family: var(--mono); font-size: 13.5px; color: var(--muted); padding: 0 2px; margin-bottom: 7px; }
+  .tool b { color: var(--teal); }
+  .agent { background: #f3efe2; margin-right: 40px; }
+  .agent em { font-style: normal; color: var(--warn); font-weight: 600; }
+  /* Dashboard */
+  .dash { left: 596px; top: 205px; width: 628px; height: 479px; background: #fbf7ea; }
+  .dash img { position: absolute; width: 628px; left: 0; top: 0; }
+  .l-cli { left: 70px; top: 191px; } .l-mcp { left: 70px; top: 460px; } .l-dash { left: 610px; top: 191px; }
+  .play { position: absolute; right: 44px; bottom: 36px; z-index: 3; display: flex; align-items: center; gap: 10px; background: var(--ink); color: #fff;
+    font-weight: 700; font-size: 17px; padding: 10px 18px 10px 12px; border-radius: 999px; box-shadow: 4px 4px 0 var(--teal); }
+  .play i { width: 30px; height: 30px; border-radius: 50%; background: #2dd4bf; display: grid; place-items: center; }
+  .play i::after { content: ""; border-left: 11px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-left: 3px; }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<header>
+  <img src="../../assets/logo-light.png" alt="">
+  <div>
+    <h1>DiskLens</h1>
+    <div class="tag">Explains where your disk space went, <b>for you and your AI agents</b>. Read-only, built on gdu.</div>
+  </div>
+</header>
+<div class="install"><span>$</span> npm i -g disklens</div>
+
+<div class="label l-cli">CLI <small>disklens culprits</small></div>
+<div class="card cli"><span class="p">$</span> disklens culprits --under D:\
+<span class="h">Culprits under D:\: 202 GB.</span>
+<span class="dim">Kind                         Size   Stale</span>
+Docker disk image         46.9 GB
+WSL disk image            21.6 GB
+Ollama models             20.5 GB
+Node dependencies          4.6 GB  <span class="w">1.2 GB</span>
+Python virtual environment 4.0 GB  <span class="w">4.0 GB</span></div>
+
+<div class="label l-mcp">MCP server <small>for AI agents</small></div>
+<div class="card mcp">
+  <div class="msg you">Why is my drive almost full?</div>
+  <div class="tool">⚙ <b>disklens.culprits</b>({ root: "D:\\" })</div>
+  <div class="msg agent">202 GB is known space users: Docker's disk image is 46.9 GB. <em>8.4 GB is Stale</em>, untouched for 90+ days.</div>
+</div>
+
+<div class="label l-dash">Web Dashboard <small>disklens ui</small></div>
+<div class="card dash"><img src="../../assets/demo/tree-narrow.png" alt=""></div>
+
+<div class="play"><i></i>Watch the 35 s demo</div>
+</body>
+</html>

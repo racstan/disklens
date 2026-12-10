@@ -12,10 +12,8 @@ dashboard in one npm package. DiskLens is read-only: it never deletes anything (
 [docs/adr/0002](docs/adr/0002-read-only.md)).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.gif" alt="DiskLens Dashboard: opening folders in the Tree, the Culprits list, Growth since the last scan, and the dark theme" width="960">
+  <a href="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.mp4"><img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/thumbnail.png" alt="DiskLens: the CLI, the MCP server for AI agents and the web Dashboard. Click to watch the 35 s demo video." width="960"></a>
 </p>
-
-<p align="center"><a href="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.mp4">Watch the demo video (MP4, 35 s)</a></p>
 
 ## Install
 
@@ -74,6 +72,10 @@ first, with how to free each), Growth since the previous Snapshot (click a folde
 progress. The sidebar lists drives and scanned Roots and can be collapsed. Light or dark follows the system by
 default. It listens on this computer only, shares Snapshots with the CLI and the MCP server, and
 never deletes anything. How it works: [docs/architecture/dashboard.md](docs/architecture/dashboard.md).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.gif" alt="DiskLens Dashboard: opening folders in the Tree, the Culprits list, Growth since the last scan, and the dark theme" width="960">
+</p>
 
 ### Screenshots
 
