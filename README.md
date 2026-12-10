@@ -13,6 +13,10 @@ DiskLens doesn't scan the disk itself. It runs the unmodified release binary of
 `@disklens/gdu-<os>-<cpu>` packages (Windows, macOS and Linux, each on x64 and arm64). See
 [docs/adr/0001](docs/adr/0001-ship-upstream-gdu-binaries.md).
 
+Each Scan becomes a Snapshot: gdu's JSON plus a SQLite index of every folder, the bigger files and
+the Culprits found, so questions are answered in milliseconds. See
+[docs/architecture/snapshots.md](docs/architecture/snapshots.md).
+
 If npm skipped that package (for example with `--omit=optional`), or you're on another platform, set
 `DISKLENS_GDU_PATH` to a gdu binary you installed yourself.
 
