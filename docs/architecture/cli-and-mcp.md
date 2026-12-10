@@ -28,7 +28,7 @@ MCP tool's answer and what `disklens <command> --json` prints. The questions are
 - Arguments go through `node:util` `parseArgs` (strict). Exit codes: 0 ok, 1 error, 2 bad usage.
 - `render.ts` turns each result into tables (`format.ts`: sizes in units of 1024). Scan progress
   goes to stderr: one redrawn line on a terminal, one line per phase otherwise.
-- `config get|set` is CLI-only. `ui` is a stub until the Dashboard (Goal 4).
+- `config get|set` is CLI-only. `ui` starts the Dashboard (see `dashboard.md`).
 
 ## MCP server (`src/mcp/server.ts`)
 

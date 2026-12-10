@@ -21,7 +21,7 @@ Usage: disklens <command> [options]
   growth <root>            what grew since the previous Snapshot           [--limit n]
   config get [key]         show the settings
   config set <key> <value> change a setting (keepSnapshots, sizeType, indexMinFileSize, staleAgeDays, ignoredFolders)
-  ui                       open the Dashboard (coming soon)
+  ui                       open the Dashboard in the browser                [--port n] [--no-open]
   mcp                      run the MCP server on stdio (what an AI tool starts)
   --version, --help
 
@@ -226,9 +226,17 @@ export async function runCommand(argv: string[], io: Io = processIo, lens = new 
         throw new UsageError("Usage: disklens config get [key] | disklens config set <key> <value>");
       }
 
-      case "ui":
-        io.out("The Dashboard is coming in a later version. Until then: disklens overview, list, culprits, largest and growth.");
-        return 0;
+      case "ui": {
+        const { values, positionals } = parse(rest, { port: { type: "string" }, "no-open": { type: "boolean" } });
+        if (positionals.length > 0) throw new UsageError(`Too many arguments: ${positionals.join(" ")}`);
+        let port: number | undefined;
+        if (values.port !== undefined) {
+          port = Number(values.port);
+          if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError(`--port must be a port number (0 to 65535).`);
+        }
+        const { runDashboard } = await import("../dashboard/command.js");
+        return await runDashboard({ io, lens, port, open: !values["no-open"] });
+      }
 
       default:
         throw new UsageError(`Unknown command "${cmd}".`);

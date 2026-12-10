@@ -140,12 +140,6 @@ describe("disklens CLI", () => {
     expect((await run(lens, "config", "set", "colour", "red")).code).toBe(2);
   });
 
-  it("says the Dashboard is coming", async () => {
-    const r = await run(new DiskLens({ dataDir: tempDir() }), "ui");
-    expect(r.code).toBe(0);
-    expect(r.stdout).toContain("Dashboard is coming");
-  });
-
   it("scans with progress on stderr and prints the finished Scan", async () => {
     const store = newStore();
     const scanner = async (root: string, options: ScanOptions = {}): Promise<ScanResult> => {

@@ -1,0 +1,321 @@
+// The Dashboard's frame: top bar (Root, Snapshot age, Rescan, scan progress, theme), a collapsible sidebar
+// (views, drives, saved Roots; the choice is remembered) and the chosen view.
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, type Info, type OverviewWithoutRoot, type ScanJob } from "./api.ts";
+import { CulpritsView } from "./CulpritsView.tsx";
+import { bytes, count, percent, shortAge } from "./format.ts";
+import { GrowthView } from "./GrowthView.tsx";
+import { Icon, type IconName } from "./Icon.tsx";
+import { Notice, useToast } from "./parts.tsx";
+import { SettingsView } from "./SettingsView.tsx";
+import { applyTheme, loadTheme, remember, remembered, type ThemeChoice } from "./theme.ts";
+import { TreeView } from "./TreeView.tsx";
+
+type View = "tree" | "culprits" | "growth" | "settings";
+const VIEWS: Array<{ id: View; label: string; icon: IconName }> = [
+  { id: "tree", label: "Tree", icon: "tree" },
+  { id: "culprits", label: "Culprits", icon: "culprit" },
+  { id: "growth", label: "Growth", icon: "growth" },
+  { id: "settings", label: "Settings", icon: "settings" },
+];
+
+const viewFromHash = (): View => {
+  const v = location.hash.replace(/^#\/?/, "").split("?")[0] as View;
+  return VIEWS.some((x) => x.id === v) ? v : "tree";
+};
+
+/** On a phone the sidebar is a drawer over the page: it starts closed and closes after a choice. */
+const phone = () => matchMedia("(max-width: 760px)").matches;
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const active = (s: ScanJob) => s.status === "running" || s.status === "queued";
+
+export function App() {
+  const toast = useToast();
+  const [info, setInfo] = useState<Info>();
+  const [overview, setOverview] = useState<OverviewWithoutRoot>();
+  const [loadError, setLoadError] = useState<string>();
+  const [view, setView] = useState<View>(viewFromHash);
+  const [root, setRoot] = useState<string | undefined>(() => remembered<string | undefined>("disklens.root", undefined));
+  const [collapsed, setCollapsed] = useState(() => (phone() ? true : remembered("disklens.sidebarCollapsed", false)));
+  const [theme, setTheme] = useState<ThemeChoice>(loadTheme);
+  const [scans, setScans] = useState<ScanJob[]>([]);
+  const [settingsVersion, setSettingsVersion] = useState(0);
+  const [newRoot, setNewRoot] = useState<string>();
+  const wasActive = useRef(new Set<string>());
+
+  const refresh = useCallback(() => {
+    api.overview().then(setOverview, (e: Error) => setLoadError(e.message));
+  }, []);
+
+  useEffect(() => {
+    api.info().then(setInfo, (e: Error) => setLoadError(e.message));
+    refresh();
+    const onHash = () => setView(viewFromHash());
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, [refresh]);
+
+  // Follow the theme of the system when "System" is chosen.
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "system") return;
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const on = () => applyTheme("system");
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [theme]);
+
+  // Scan progress: poll quickly while a Scan runs, slowly otherwise (to see Scans by the CLI or an Agent).
+  const anyActive = scans.some(active);
+  useEffect(() => {
+    let live = true;
+    const tick = () =>
+      api.scans().then(
+        (r) => {
+          if (!live) return;
+          setScans(r.scans);
+          const now = new Set(r.scans.filter(active).map((s) => s.root.toLowerCase()));
+          for (const s of r.scans) {
+            const key = s.root.toLowerCase();
+            if (wasActive.current.has(key) && !now.has(key)) {
+              if (s.status === "failed") toast(`The Scan of ${s.root} failed: ${s.error ?? "unknown error"}`, true);
+              else toast(`The Scan of ${s.root} is done`);
+              refresh();
+            }
+          }
+          wasActive.current = now;
+        },
+        () => undefined,
+      );
+    void tick();
+    const id = setInterval(tick, anyActive ? 1000 : 5000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [anyActive, refresh, toast]);
+
+  const snapshots = useMemo(() => [...(overview?.snapshots ?? [])].sort((a, b) => a.root.localeCompare(b.root)), [overview]);
+  const drives = overview?.drives ?? [];
+
+  // Pick a Root: the remembered one if it's still known, else the biggest scanned Root.
+  useEffect(() => {
+    if (!overview) return;
+    const known = (r: string) => overview.snapshots.some((s) => same(s.root, r)) || overview.drives.some((d) => same(d.mount, r));
+    if (root && known(root)) return;
+    const biggest = [...overview.snapshots].sort((a, b) => b.size - a.size)[0];
+    setRoot(biggest?.root);
+  }, [overview, root]);
+
+  const choose = (r: string) => {
+    setRoot(r);
+    remember("disklens.root", r);
+    if (phone()) setCollapsed(true);
+  };
+  const go = (v: View) => {
+    location.hash = `#/${v}`;
+    setView(v);
+  };
+  const toggleSidebar = () => {
+    setCollapsed((c) => {
+      if (!phone()) remember("disklens.sidebarCollapsed", !c);
+      return !c;
+    });
+  };
+
+  const scan = async (path: string) => {
+    try {
+      const r = await api.scan(path);
+      setScans((s) => [...s.filter((x) => !r.scans.some((y) => same(x.root, y.root))), ...r.scans]);
+      for (const j of r.scans) if (active(j)) wasActive.current.add(j.root.toLowerCase());
+      const job = r.scans[0];
+      if (job) choose(job.root);
+      toast(job?.otherProcess ? `${job.root} is already being scanned by another DiskLens program` : `Scanning ${job?.root ?? path}`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+
+  const snapshot = root ? snapshots.find((s) => same(s.root, root)) : undefined;
+  const job = root ? scans.find((s) => same(s.root, root)) : undefined;
+  const scanning = job && active(job) ? job : undefined;
+  const snapshotKey = snapshot?.takenAt ?? "none";
+
+  if (loadError) {
+    return (
+      <div className="fatal">
+        <Notice icon="warning" title="The Dashboard server isn't answering">{loadError}. Is `disklens ui` still running?</Notice>
+      </div>
+    );
+  }
+
+  const title = VIEWS.find((v) => v.id === view)!.label;
+  const platform = info?.platform ?? "";
+  const body = () => {
+    if (view === "settings") return <SettingsView onChanged={() => { refresh(); setSettingsVersion((v) => v + 1); }} />;
+    if (!overview) return <div className="loading-line">Loading...</div>;
+    if (!root) {
+      return (
+        <Notice icon="scan" title="Scan a drive or a folder to begin">
+          DiskLens reads your disk with gdu and keeps the result as a Snapshot. Pick a drive in the sidebar, or give a folder below.
+          <ScanForm onScan={scan} />
+        </Notice>
+      );
+    }
+    if (!snapshot) {
+      return (
+        <Notice icon="scan" title={scanning ? `Scanning ${root}...` : `There is no Snapshot of ${root} yet`}
+          action={!scanning && <button type="button" className="btn primary" onClick={() => scan(root)}><Icon name="scan" size={15} />Scan {root}</button>}>
+          {scanning ? "The tree appears here when the Scan is done." : "Scan it to see where its space went. DiskLens only reads; it never deletes anything."}
+        </Notice>
+      );
+    }
+    const key = `${snapshotKey}|${settingsVersion}`;
+    if (view === "tree") return <TreeView root={snapshot.root} platform={platform} sizeLabel={info?.sizeLabel ?? "Size"} snapshotKey={key} />;
+    if (view === "culprits") return <CulpritsView root={snapshot.root} platform={platform} snapshotKey={key} />;
+    return <GrowthView root={snapshot.root} platform={platform} snapshotKey={key} />;
+  };
+
+  return (
+    <div className={`app ${collapsed ? "side-collapsed" : ""}`}>
+      <header className="topbar">
+        <button type="button" className="icon-btn" onClick={toggleSidebar} aria-label={collapsed ? "Show the sidebar" : "Collapse the sidebar"}
+          title={collapsed ? "Show the sidebar" : "Collapse the sidebar"}>
+          <Icon name="sidebar" size={17} />
+        </button>
+        <a className="brand" href="#/tree" onClick={() => go("tree")}>
+          <img src="/favicon.svg" alt="" width={24} height={24} />
+          <span>DiskLens</span>
+        </a>
+        {root && view !== "settings" && (
+          <div className="crumb">
+            <span className="crumb-root mono" title={root}>{root}</span>
+            {snapshot && <span className="crumb-age"><Icon name="clock" size={12} />{shortAge(snapshot.age)}</span>}
+          </div>
+        )}
+        <div className="spacer" />
+        {scanning && <ScanProgress job={scanning} />}
+        {root && view !== "settings" && !scanning && (
+          <button type="button" className="btn primary" onClick={() => scan(root)}>
+            <Icon name="refresh" size={15} />
+            {snapshot ? "Rescan" : "Scan"}
+          </button>
+        )}
+        <div className="segmented theme" role="radiogroup" aria-label="Theme">
+          {([["system", "computer"], ["light", "sun"], ["dark", "moon"]] as const).map(([t, icon]) => (
+            <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} title={t[0]!.toUpperCase() + t.slice(1)}
+              aria-label={t} onClick={() => setTheme(t)}>
+              <Icon name={icon} size={14} />
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <aside className="sidebar" aria-label="Sidebar">
+        <nav className="nav">
+          {VIEWS.map((v) => (
+            <a key={v.id} href={`#/${v.id}`} className={view === v.id ? "on" : ""} title={v.label} onClick={() => {
+                setView(v.id);
+                if (phone()) setCollapsed(true);
+              }}>
+              <Icon name={v.icon} size={17} />
+              <span className="label">{v.label}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="side-section">
+          <h3 className="label">Drives</h3>
+          {drives.map((d) => {
+            const scanned = snapshots.some((s) => same(s.root, d.mount));
+            return (
+              <button key={d.mount} type="button" className={`side-item drive ${root && same(root, d.mount) ? "on" : ""}`} title={`${d.mount}: ${bytes(d.free)} free of ${bytes(d.total)}`}
+                onClick={() => choose(d.mount)}>
+                <Icon name="drive" size={16} />
+                <span className="label side-main">
+                  <span className="side-row"><span className="mono">{d.mount}</span><span className="side-meta">{bytes(d.free)} free</span></span>
+                  <span className="mini-bar"><span style={{ width: `${percent(d.used, d.total)}%` }} /></span>
+                  <span className="side-meta">{scanned ? "Scanned" : "Not scanned"} · {bytes(d.total)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="side-section">
+          <h3 className="label">Saved Roots</h3>
+          {snapshots.length === 0 && <div className="label side-empty">None yet</div>}
+          {snapshots.map((s) => {
+            const busy = scans.some((j) => same(j.root, s.root) && active(j));
+            return (
+              <button key={s.root} type="button" className={`side-item ${root && same(root, s.root) ? "on" : ""}`} title={`${s.root}: ${bytes(s.size)}, ${s.age}`}
+                onClick={() => choose(s.root)}>
+                <Icon name="folder" size={16} />
+                <span className="label side-main">
+                  <span className="side-row"><span className="mono side-path">{s.root}</span>{busy && <span className="live-dot" title="Scanning" />}</span>
+                  <span className="side-meta">{bytes(s.size)} · {shortAge(s.age)}</span>
+                </span>
+              </button>
+            );
+          })}
+          {newRoot === undefined ? (
+            <button type="button" className="side-item add" onClick={() => setNewRoot("")} title="Scan a folder">
+              <Icon name="plus" size={16} />
+              <span className="label">Scan a folder</span>
+            </button>
+          ) : (
+            <div className="label side-form">
+              <ScanForm autoFocus onScan={(p) => { setNewRoot(undefined); void scan(p); }} onCancel={() => setNewRoot(undefined)} />
+            </div>
+          )}
+        </div>
+        <button type="button" className="side-collapse" onClick={toggleSidebar} aria-label={collapsed ? "Show the sidebar" : "Collapse the sidebar"}>
+          <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={15} />
+          <span className="label">Collapse</span>
+        </button>
+      </aside>
+
+      <main className={`main ${view === "tree" ? "wide" : ""}`}>
+        <div className="page-head">
+          <h1>{title}</h1>
+          {view !== "settings" && snapshot && (
+            <p className="page-sub">
+              {bytes(snapshot.size)} in {count(snapshot.items)} items · Snapshot taken {shortAge(snapshot.age)}. Read-only: DiskLens never deletes anything.
+            </p>
+          )}
+        </div>
+        {body()}
+      </main>
+    </div>
+  );
+}
+
+function ScanProgress({ job }: { job: ScanJob }) {
+  const pct = job.expectedItems && job.items ? Math.min(99, (job.items / job.expectedItems) * 100) : undefined;
+  const text = job.otherProcess
+    ? "Another DiskLens program is scanning"
+    : job.status === "queued"
+      ? "Waiting to scan"
+      : job.phase === "indexing"
+        ? `Indexing ${count(job.items)} items`
+        : "Reading the disk";
+  return (
+    <div className="scan-progress" role="status">
+      <span className="scan-text">{text}{job.elapsedMs ? ` · ${Math.round(job.elapsedMs / 1000)} s` : ""}</span>
+      <span className={`progress ${pct === undefined ? "indeterminate" : ""}`}><span style={{ width: pct === undefined ? "40%" : `${pct}%` }} /></span>
+    </div>
+  );
+}
+
+function ScanForm({ onScan, onCancel, autoFocus }: { onScan: (path: string) => void; onCancel?: () => void; autoFocus?: boolean }) {
+  const [path, setPath] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (path.trim()) onScan(path.trim());
+  };
+  return (
+    <form className="scan-form" onSubmit={submit}>
+      <input className="input mono" placeholder={navigator.platform.startsWith("Win") ? "C:\\Users\\you\\Code" : "~/Code"} value={path} autoFocus={autoFocus} onChange={(e) => setPath(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && onCancel?.()} aria-label="Folder to scan" />
+      <button type="submit" className="btn primary" disabled={!path.trim()}>Scan</button>
+    </form>
+  );
+}

@@ -2,22 +2,42 @@
 
 ## Tasks
 
-- [ ] DESIGN.md for DiskLens ^t1
+- [x] DESIGN.md for DiskLens ^t1
   - summary: Family style (heavy borders, offset shadows, cream/ink) with a teal accent, dark by default, dense tree table; stored in design-md and copied to the repo.
   - code: `DESIGN.md`
   - code: `C:/Programming/design-md/designs/product/disklens/DESIGN.md`
+  - commits: f3206cb
+  - branch: main
   - estimate: 1h 30m
+  - time spent: 1m
+  - started: 2026-12-10T10:25:05.014Z
+  - finished: 2026-12-10T10:25:56.288Z
   - added: 2026-12-10T08:31:54.162Z by AI
-- [ ] Local server and API ^t2
-  - summary: Node http server on 4848 serving the built page and a JSON API over the same queries; open in browser, reveal folder in Explorer.
+  - updated: 2026-12-10T10:25:56.396Z by AI
+- [x] Local server and API ^t2
+  - summary: Node http server on 127.0.0.1:4848 serving dist/ui and a JSON API (info, overview, children, culprits, growth, scans, settings, scan, reveal, delete saved Snapshots) over the DiskLens operations; localhost-only Host check, JSON-only same-origin POSTs; reveal only for paths inside a Snapshot.
   - code: `src/dashboard/server.ts`
+  - code: `src/dashboard/command.ts`
+  - code: `src/queries.ts`
+  - code: `src/commands/index.ts`
+  - code: `test/dashboard.test.ts`
+  - branch: main
+  - tests: 5 dashboard tests pass
+  - uncommitted: yes
   - estimate: 2h
+  - time spent: 4m
+  - started: 2026-12-10T10:25:56.289Z
+  - finished: 2026-12-10T10:29:46.355Z
   - added: 2026-12-10T08:31:54.162Z by AI
-- [ ] Tree view ^t3
+  - updated: 2026-12-10T10:29:46.502Z by AI
+- [/] Tree view ^t3
   - summary: Lazy-loaded expandable table: Name, Size, Files, Folders, % of parent bar, Last modified, Culprit badge; Copy path / Copy command / Open in Explorer.
   - code: `src/ui/TreeView.tsx`
   - estimate: 4h
+  - timing since: 2026-12-10T10:29:46.355Z
+  - started: 2026-12-10T10:29:46.355Z
   - added: 2026-12-10T08:31:54.162Z by AI
+  - updated: 2026-12-10T10:29:46.356Z by AI
 - [ ] Culprits, Growth, Settings ^t4
   - summary: Culprits grouped by kind with Stale first, Growth since last Snapshot, Settings page; collapsible remembered sidebar with drives and Roots; scan progress.
   - code: `src/ui/CulpritsView.tsx`
