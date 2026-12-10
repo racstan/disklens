@@ -7,3 +7,4 @@ export { Snapshot, SnapshotStore, type SnapshotMeta } from "./snapshot/store.js"
 export { CULPRIT_KINDS, findKind, type CulpritKind, type CulpritGroup } from "./culprits/kinds.js";
 export { normalizeRoot, rootKey } from "./roots.js";
 export * from "./queries.js";
+export { DiskLens, type ScanJob, type ScansResult, type ScanRequest, type TreeEntry, type ListTreeResult, type PerRoot } from "./operations.js";

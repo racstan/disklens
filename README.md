@@ -4,11 +4,80 @@ Explains where your disk space went, for people and AI agents: a CLI, an MCP ser
 dashboard in one npm package. DiskLens is read-only: it never deletes anything (see
 [docs/adr/0002](docs/adr/0002-read-only.md)).
 
-> Work in progress. Today the package only finds and runs its bundled gdu: `disklens --version`.
+## Install
+
+Needs Node 22.13 or newer.
+
+```sh
+npm install -g disklens
+```
+
+Or run it without installing: `npx disklens <command>`.
+
+## Read-only
+
+DiskLens never deletes, moves or changes your files, from the CLI or from an AI agent over MCP. It
+tells you what takes space and, for known Culprits, the command that would free it; you (or an agent
+in its own shell, when you ask it to) run that command. The only files DiskLens writes are its own
+Snapshots and settings, in `%LOCALAPPDATA%\disklens` on Windows and `~/.local/share/disklens`
+elsewhere (or `DISKLENS_DATA_DIR`).
+
+## CLI
+
+```sh
+disklens overview                      # drives with free space, and the Snapshots you have
+disklens scan C:\                      # scan a drive or folder (or --all-drives); progress on stderr
+disklens overview C:\                  # its size, biggest folders and Culprits by kind
+disklens culprits --under C:\Users     # node_modules, build output, caches, VM disks... with Stale marks
+disklens culprits --kind node-modules --stale
+disklens list C:\Users\ana --depth 2   # what a folder holds, biggest first
+disklens largest --under C:\ --limit 20   # biggest files (--folders for folders)
+disklens growth C:\                    # what grew since the previous Snapshot
+disklens scan-status                   # Scans running now
+disklens config get                    # settings; disklens config set staleAgeDays 60
+```
+
+Every command prints a table; add `--json` to get exactly what the MCP tool of the same name returns.
+Every answer says how old its Snapshot is: scan again when it is too old. Without `--under`,
+`culprits` and `largest` answer for every scanned Root. `disklens ui` will open the Dashboard in a
+later version.
+
+Settings (`disklens config set <key> <value>`): `keepSnapshots` (true: save Snapshots to disk, needed
+for Growth), `sizeType` (`disk` or `apparent`), `indexMinFileSize` (bytes, default 1 MB),
+`staleAgeDays` (default 90), `ignoredFolders` (paths separated by `;` on Windows and `:` elsewhere,
+or a JSON list).
+
+## MCP server
+
+`disklens mcp` runs an MCP server on stdio with the same seven operations as tools: `overview`,
+`scan`, `scan_status`, `list`, `culprits`, `largest` and `growth`. `scan` starts a Scan and returns
+at once; the agent polls `scan_status`. Agents are told to start with `overview` and no root.
+
+Claude Code:
+
+```sh
+claude mcp add disklens -- npx -y disklens mcp
+```
+
+Other clients (Claude Desktop, Cursor, VS Code and others) take the same command in their MCP config:
+
+```json
+{
+  "mcpServers": {
+    "disklens": { "command": "npx", "args": ["-y", "disklens", "mcp"] }
+  }
+}
+```
+
+On Windows some clients can't start `npx` directly; use `"command": "cmd"` with
+`"args": ["/c", "npx", "-y", "disklens", "mcp"]`. Then ask, for example, "Why is my C: drive full?".
+How the CLI and the MCP server share one set of operations:
+[docs/architecture/cli-and-mcp.md](docs/architecture/cli-and-mcp.md).
 
 ## How it measures
 
-DiskLens doesn't scan the disk itself. It runs the unmodified release binary of
+The scanning is done by [gdu](https://github.com/dundee/gdu), Daniel Milde's fast disk usage
+analyzer; thanks to it, DiskLens doesn't scan the disk itself. It runs the unmodified release binary of
 [gdu](https://github.com/dundee/gdu) (MIT), which npm installs for your computer from one of the
 `@disklens/gdu-<os>-<cpu>` packages (Windows, macOS and Linux, each on x64 and arm64). See
 [docs/adr/0001](docs/adr/0001-ship-upstream-gdu-binaries.md).
@@ -37,7 +106,7 @@ checksums are pinned in `scripts/lib/gdu-release.ts`; the binaries are never com
 
 ## Licence
 
-DiskLens is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for noncommercial
+DiskLens is source-available rather than open source: it is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for noncommercial
 use; commercial use needs a separate licence from the author
 ([docs/adr/0003](docs/adr/0003-polyform-noncommercial.md)). The gdu platform packages stay under gdu's
 own MIT licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
