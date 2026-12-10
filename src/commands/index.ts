@@ -3,7 +3,7 @@
 import { delimiter } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { type Config, ConfigError, DEFAULT_CONFIG, configPath, saveConfig } from "../config.js";
-import { DiskLens } from "../operations.js";
+import { DiskLens, type ScansResult } from "../operations.js";
 import type { ScanProgress } from "../scan.js";
 import { count } from "./format.js";
 import { renderCulprits, renderGrowth, renderLargest, renderList, renderOverview, renderScans } from "./render.js";
@@ -144,7 +144,7 @@ export async function runCommand(argv: string[], io: Io = processIo, lens = new 
         const started = lens.startScans({ path: positionals[0], allDrives: values["all-drives"] }, (p) => progress.onProgress(p));
         await started.done;
         progress.finish();
-        const result = { scans: started.scans.map((s) => lens.scanStatus(s.root).scans[0]!) };
+        const result: ScansResult = { scans: started.scans.map((s) => lens.scanStatus(s.root).scans[0]!), ...(started.skipped && { skipped: started.skipped }) };
         print(io, values.json, result, renderScans);
         return result.scans.some((s) => s.status === "failed") ? 1 : 0;
       }

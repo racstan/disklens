@@ -1,7 +1,7 @@
 // The Dashboard's frame: top bar (Root, Snapshot age, Rescan, scan progress, theme), a collapsible sidebar
 // (views, drives, saved Roots; the choice is remembered) and the chosen view.
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Info, type OverviewWithoutRoot, type ScanJob } from "./api.ts";
+import { api, type Drive, type Info, type OverviewWithoutRoot, type ScanJob } from "./api.ts";
 import { CulpritsView } from "./CulpritsView.tsx";
 import { bytes, count, percent, shortAge } from "./format.ts";
 import { GrowthView } from "./GrowthView.tsx";
@@ -44,6 +44,7 @@ export function App() {
   const [newRoot, setNewRoot] = useState<string>();
   // Forgetting asks twice: the first click arms it ("all" for every Root), the second deletes.
   const [armed, setArmed] = useState<string>();
+  const [showNetwork, setShowNetwork] = useState(false);
   const wasActive = useRef(new Set<string>());
 
   const refresh = useCallback(() => {
@@ -107,6 +108,27 @@ export function App() {
 
   const snapshots = useMemo(() => [...(overview?.snapshots ?? [])].sort((a, b) => a.root.localeCompare(b.root)), [overview]);
   const drives = overview?.drives ?? [];
+  const networkDrives = drives.filter((d) => d.kind === "network");
+  const driveButton = (d: Drive) => {
+    const scanned = snapshots.some((s) => same(s.root, d.mount));
+    const tip = `${d.mount}: ${bytes(d.free)} free of ${bytes(d.total)}${d.note ? `. ${d.note}` : ""}`;
+    return (
+      <button key={d.mount} type="button" className={`side-item drive ${root && same(root, d.mount) ? "on" : ""}`} title={tip} onClick={() => choose(d.mount)}>
+        <Icon name="drive" size={16} />
+        <span className="label side-main">
+          <span className="side-row">
+            <span className="mono">{d.mount}</span>
+            {d.kind === "network" && <span className="badge" title={d.note}>Network</span>}
+            {d.kind === "removable" && <span className="badge">USB</span>}
+            {d.rotational && <span className="badge" title="Spinning hard drive: scanned in sequential mode">HDD</span>}
+            <span className="side-meta">{bytes(d.free)} free</span>
+          </span>
+          <span className="mini-bar"><span style={{ width: `${percent(d.used, d.total)}%` }} /></span>
+          <span className="side-meta">{scanned ? "Scanned" : "Not scanned"} · {bytes(d.total)}</span>
+        </span>
+      </button>
+    );
+  };
 
   // Pick a Root: the remembered one if it's still known, else the biggest scanned Root.
   useEffect(() => {
@@ -167,6 +189,10 @@ export function App() {
   const snapshot = root ? snapshots.find((s) => same(s.root, root)) : undefined;
   const job = root ? scans.find((s) => same(s.root, root)) : undefined;
   const scanning = job && active(job) ? job : undefined;
+  const rootDrive = root ? drives.find((d) => same(d.mount, root)) : undefined;
+  const armedScan = !!root && armed === `scan:${root}`;
+  // A network drive needs a second click: it is slow, reads another computer and can double-count.
+  const scanClick = (r: string) => (rootDrive?.kind === "network" && !armedScan ? setArmed(`scan:${r}`) : scan(r));
   const snapshotKey = snapshot?.takenAt ?? "none";
 
   if (loadError) {
@@ -193,7 +219,10 @@ export function App() {
     if (!snapshot) {
       return (
         <Notice icon="scan" title={scanning ? `Scanning ${root}...` : job?.status === "failed" ? `The Scan of ${root} failed` : `There is no Snapshot of ${root} yet`}
-          action={!scanning && <button type="button" className="btn primary" onClick={() => scan(root)}><Icon name="scan" size={15} />Scan {root}</button>}>
+          action={!scanning && <button type="button" className={`btn primary ${armedScan ? "armed" : ""}`} onBlur={() => setArmed(undefined)}
+            onClick={() => scanClick(root)}>
+            <Icon name="scan" size={15} />{armedScan ? "Click again to scan anyway" : `Scan ${root}`}</button>}>
+          {rootDrive?.kind === "network" && !scanning && <span className="scan-error"><Icon name="warning" size={14} />{rootDrive.note} </span>}
           {scanning
             ? "The tree appears here when the Scan is done."
             : job?.status === "failed"
@@ -228,9 +257,10 @@ export function App() {
         <div className="spacer" />
         {scanning && <ScanProgress job={scanning} />}
         {root && view !== "settings" && !scanning && (
-          <button type="button" className="btn primary" onClick={() => scan(root)}>
+          <button type="button" className={`btn primary ${armedScan ? "armed" : ""}`} onClick={() => scanClick(root)} onBlur={() => setArmed(undefined)}
+            title={rootDrive?.kind === "network" ? rootDrive.note : undefined}>
             <Icon name="refresh" size={15} />
-            {snapshot ? "Rescan" : "Scan"}
+            {armedScan ? "Click again" : snapshot ? "Rescan" : "Scan"}
           </button>
         )}
         <SponsorMenu />
@@ -258,20 +288,16 @@ export function App() {
         </nav>
         <div className="side-section">
           <h3 className="label">Drives</h3>
-          {drives.map((d) => {
-            const scanned = snapshots.some((s) => same(s.root, d.mount));
-            return (
-              <button key={d.mount} type="button" className={`side-item drive ${root && same(root, d.mount) ? "on" : ""}`} title={`${d.mount}: ${bytes(d.free)} free of ${bytes(d.total)}`}
-                onClick={() => choose(d.mount)}>
-                <Icon name="drive" size={16} />
-                <span className="label side-main">
-                  <span className="side-row"><span className="mono">{d.mount}</span><span className="side-meta">{bytes(d.free)} free</span></span>
-                  <span className="mini-bar"><span style={{ width: `${percent(d.used, d.total)}%` }} /></span>
-                  <span className="side-meta">{scanned ? "Scanned" : "Not scanned"} · {bytes(d.total)}</span>
-                </span>
+          {drives.filter((d) => d.kind !== "network").map(driveButton)}
+          {networkDrives.length > 0 && (
+            <>
+              <button type="button" className="link-btn side-group" aria-expanded={showNetwork} onClick={() => setShowNetwork((v) => !v)}
+                title="Network drives are slow to scan and can double-count files">
+                <span className="label">{showNetwork ? "Hide" : "Show"} network drives ({networkDrives.length})</span>
               </button>
-            );
-          })}
+              {showNetwork && networkDrives.map(driveButton)}
+            </>
+          )}
         </div>
         <div className="side-section">
           <div className="label side-head">

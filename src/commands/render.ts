@@ -2,6 +2,7 @@
 import type { ListTreeResult, PerRoot, ScanJob, ScansResult, TreeEntry } from "../operations.js";
 import type {
   CulpritKindSummary,
+  Drive,
   CulpritsResult,
   GrowthResult,
   LargestResult,
@@ -21,13 +22,20 @@ function ms(n: number | undefined): string {
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
+/** SSD/local, HDD, network or removable. */
+export function driveKind(d: Drive): string {
+  if (d.kind === "network" || d.kind === "removable") return d.kind;
+  return d.rotational ? "HDD" : "SSD/local";
+}
+
 export function renderOverview(result: Overview | OverviewWithoutRoot): string {
   if ("drives" in result) {
     const out = [
       table(
-        ["Drive", right("Size"), right("Used"), right("Free"), right("Free %")],
-        result.drives.map((d) => [d.mount, bytes(d.total), bytes(d.used), bytes(d.free), percent(d.free, d.total)]),
+        ["Drive", "Kind", right("Size"), right("Used"), right("Free"), right("Free %")],
+        result.drives.map((d) => [d.mount, driveKind(d), bytes(d.total), bytes(d.used), bytes(d.free), percent(d.free, d.total)]),
       ),
+      ...result.drives.filter((d) => d.note).map((d) => `${d.mount} ${d.note}`),
     ];
     if (result.snapshots.length === 0) {
       out.push("", "No Snapshots yet. Scan a drive or folder first: disklens scan <path>");
@@ -155,6 +163,7 @@ function jobRow(j: ScanJob): string[] {
 }
 
 export function renderScans(result: ScansResult): string {
-  if (result.scans.length === 0) return "No Scans running or started.";
-  return table(["Root", "Status", right("Items"), right("Time"), "Snapshot", "Note"], result.scans.map(jobRow));
+  const skipped = (result.skipped ?? []).map((d) => `Skipped ${d.mount} (network drive): ${d.reason}. Scan it by name to include it.`);
+  if (result.scans.length === 0) return ["No Scans running or started.", ...skipped].join("\n");
+  return [table(["Root", "Status", right("Items"), right("Time"), "Snapshot", "Note"], result.scans.map(jobRow)), ...skipped].join("\n");
 }

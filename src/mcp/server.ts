@@ -29,7 +29,7 @@ export function createServer(lens: DiskLens = new DiskLens()): McpServer {
     {
       instructions:
         "DiskLens explains where disk space went. It is read-only and never deletes anything. Start with overview and no root: " +
-        "it lists the drives with free space and the Snapshots on hand. Then overview, culprits or growth on a Root. If a Root has " +
+        "it lists the drives (with their kind: local, removable or network) with free space and the Snapshots on hand. Then overview, culprits or growth on a Root. If a Root has " +
         "no Snapshot, or an old one, call scan and poll scan_status (a drive can take minutes). Suggest what the User could remove; " +
         "never delete anything yourself without the User asking.",
     },
@@ -50,10 +50,10 @@ export function createServer(lens: DiskLens = new DiskLens()): McpServer {
     "scan",
     {
       description:
-        "Starts a Scan of a folder or drive (or all drives) and returns at once; poll scan_status until it is done. A drive takes a minute or more. Answers keep coming from the previous Snapshot meanwhile.",
+        "Starts a Scan of a folder or drive (or all drives) and returns at once; poll scan_status until it is done. A drive takes a minute or more. Network drives (kind \"network\" in overview) are slow, read another computer, and are skipped by all_drives; scan one only by naming it. Answers keep coming from the previous Snapshot meanwhile.",
       inputSchema: {
         path: z.string().optional().describe("Folder or drive to scan, such as C:\\ or /home/ana."),
-        all_drives: z.boolean().optional().describe("Scan every drive, one after another."),
+        all_drives: z.boolean().optional().describe("Scan every local and removable drive, one after another. Network drives are skipped."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

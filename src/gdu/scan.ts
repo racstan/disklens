@@ -16,6 +16,8 @@ export interface GduArgsOptions {
   ignoredFolders?: string[];
   logFile: string;
   platform?: string;
+  /** gdu's --sequential: much faster on a spinning hard drive. */
+  sequential?: boolean;
 }
 
 /** The gdu command line for one Root. Its delete, shell and file-view features stay off (docs/adr/0002). */
@@ -37,6 +39,7 @@ export function gduArgs(root: string, options: GduArgsOptions): string[] {
     "--output-file",
     "-",
   ];
+  if (options.sequential) args.push("--sequential");
   if (ignored.length > 0) args.push("--ignore-dirs", ignored.join(","));
   args.push(root);
   return args;
@@ -74,6 +77,7 @@ export class GduScanError extends Error {
 export interface RunGduOptions {
   ignoredFolders?: string[];
   gduPath?: string;
+  sequential?: boolean;
 }
 
 export function runGdu(root: string, options: RunGduOptions = {}): GduRun {
@@ -81,7 +85,7 @@ export function runGdu(root: string, options: RunGduOptions = {}): GduRun {
   const logDir = join(tmpdir(), "disklens");
   mkdirSync(logDir, { recursive: true });
   const logFile = join(logDir, `gdu-${process.pid}-${Date.now()}.log`);
-  const child = spawn(binary, gduArgs(root, { ignoredFolders: options.ignoredFolders, logFile }), {
+  const child = spawn(binary, gduArgs(root, { ignoredFolders: options.ignoredFolders, logFile, sequential: options.sequential }), {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });

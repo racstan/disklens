@@ -25,8 +25,8 @@ elsewhere (or `DISKLENS_DATA_DIR`).
 ## CLI
 
 ```sh
-disklens overview                      # drives with free space, and the Snapshots you have
-disklens scan C:\                      # scan a drive or folder (or --all-drives); progress on stderr
+disklens overview                      # drives (SSD/local, HDD, network, removable) with free space, and the Snapshots you have
+disklens scan C:\                      # scan a drive or folder (or --all-drives, which skips network drives); progress on stderr
 disklens overview C:\                  # its size, biggest folders and Culprits by kind
 disklens culprits --under C:\Users     # node_modules, build output, caches, VM disks... with Stale marks
 disklens culprits --kind node-modules --stale

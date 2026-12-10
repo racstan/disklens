@@ -41,3 +41,5 @@ for as long as it runs.
 
 Tests: `test/cli.test.ts` (commands, `--json` equals the operation), `test/mcp.test.ts` (an SDK
 client over `InMemoryTransport`; a fake scanner stands in for gdu).
+
+`overview` (no Root) lists drives with `kind`, `rotational` and `note`; the CLI shows a Kind column (SSD/local, HDD, network, removable). `scan --all-drives` skips network drives and lists them under `skipped` in the result.
