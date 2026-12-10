@@ -31,6 +31,6 @@ in `GLOSSARY.md`; look and feel from `DESIGN.md` (copied from racstan/design-md)
 - `TreeView.tsx`: the tree table; children load when a folder opens; keyboard Up/Down/Left/Right/Enter.
 - `CulpritsView.tsx`, `GrowthView.tsx`, `SettingsView.tsx`; `tree.ts` and `format.ts` hold the pure
   helpers (tested in `test/ui.test.ts`). `src/ui/tsconfig.json` typechecks the page with DOM types.
-- Theme: dark by default; System / Light / Dark in localStorage `disklens.theme`, applied before paint.
+- Theme: follows the system by default; System / Light / Dark in localStorage `disklens.theme`, applied before paint.
 
 Tests: `test/dashboard.test.ts` (API, reveal rules, host/origin checks), `test/ui.test.ts`.

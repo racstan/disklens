@@ -1299,3 +1299,25 @@ button.th:hover {
     transition: none !important;
   }
 }
+
+/* ---- Sponsor (same as the other dashboards) */
+:root { --pink: #ec4899; }
+.dropdown { position: relative; }
+.dropdown-menu {
+  position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; min-width: 220px; padding: 6px;
+  background: var(--surface); border: var(--heavy); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.sponsor-btn { border-color: var(--pink); color: var(--pink); background: color-mix(in srgb, var(--pink) 14%, transparent); font-weight: 600; }
+.sponsor-btn:hover { background: color-mix(in srgb, var(--pink) 24%, var(--surface)); }
+.sponsor-menu { display: flex; flex-direction: column; gap: 4px; }
+.menu-link { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.menu-link .icon:first-child { color: var(--pink); }
+.menu-link:hover { background: var(--hover); }
+.menu-link .spacer { flex: 1; }
+.side-sponsor { margin-top: auto; padding: 8px 10px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.side-sponsor .icon { color: var(--pink); }
+.side-sponsor a { color: var(--text); }
+.side-sponsor + .side-collapse { margin-top: 4px; }
+.scan-error { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--danger); }
+.scan-error .icon { flex: none; margin-top: 2px; }
+@media (max-width: 640px) { .hide-phone { display: none; } }

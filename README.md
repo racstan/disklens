@@ -57,8 +57,8 @@ A local page that browses a Snapshot as a tree, like TreeSize: Name, Size, Files
 Last modified and a Culprit badge with a Stale mark on each row, loaded as you open folders. Copy a
 path or a Culprit's command, or open a folder in Explorer / Finder. Culprits (grouped by kind, Stale
 first, with how to free each), Growth since the previous Snapshot, Settings, and Rescan with
-progress. The sidebar lists drives and scanned Roots and can be collapsed. Dark by default, with a
-light theme. It listens on this computer only, shares Snapshots with the CLI and the MCP server, and
+progress. The sidebar lists drives and scanned Roots and can be collapsed. Light or dark follows the system by
+default. It listens on this computer only, shares Snapshots with the CLI and the MCP server, and
 never deletes anything. How it works: [docs/architecture/dashboard.md](docs/architecture/dashboard.md).
 
 ## MCP server

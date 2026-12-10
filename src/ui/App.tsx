@@ -8,6 +8,7 @@ import { GrowthView } from "./GrowthView.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 import { Notice, useToast } from "./parts.tsx";
 import { SettingsView } from "./SettingsView.tsx";
+import { SPONSOR_LINKS, SponsorMenu } from "./Sponsor.tsx";
 import { applyTheme, loadTheme, remember, remembered, type ThemeChoice } from "./theme.ts";
 import { TreeView } from "./TreeView.tsx";
 
@@ -61,8 +62,15 @@ export function App() {
     if (theme !== "system") return;
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const on = () => applyTheme("system");
+    // Some browsers and embedded views miss the change event, so also check again when the page gets focus.
     mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    addEventListener("focus", on);
+    document.addEventListener("visibilitychange", on);
+    return () => {
+      mq.removeEventListener("change", on);
+      removeEventListener("focus", on);
+      document.removeEventListener("visibilitychange", on);
+    };
   }, [theme]);
 
   // Scan progress: poll quickly while a Scan runs, slowly otherwise (to see Scans by the CLI or an Agent).
@@ -128,6 +136,7 @@ export function App() {
       const r = await api.scan(path);
       setScans((s) => [...s.filter((x) => !r.scans.some((y) => same(x.root, y.root))), ...r.scans]);
       for (const j of r.scans) if (active(j)) wasActive.current.add(j.root.toLowerCase());
+      for (const j of r.scans) if (j.status === "failed") toast(`The Scan of ${j.root} failed: ${j.error ?? "unknown error"}`, true);
       const job = r.scans[0];
       if (job) choose(job.root);
       toast(job?.otherProcess ? `${job.root} is already being scanned by another DiskLens program` : `Scanning ${job?.root ?? path}`);
@@ -164,9 +173,13 @@ export function App() {
     }
     if (!snapshot) {
       return (
-        <Notice icon="scan" title={scanning ? `Scanning ${root}...` : `There is no Snapshot of ${root} yet`}
+        <Notice icon="scan" title={scanning ? `Scanning ${root}...` : job?.status === "failed" ? `The Scan of ${root} failed` : `There is no Snapshot of ${root} yet`}
           action={!scanning && <button type="button" className="btn primary" onClick={() => scan(root)}><Icon name="scan" size={15} />Scan {root}</button>}>
-          {scanning ? "The tree appears here when the Scan is done." : "Scan it to see where its space went. DiskLens only reads; it never deletes anything."}
+          {scanning
+            ? "The tree appears here when the Scan is done."
+            : job?.status === "failed"
+              ? <span className="scan-error"><Icon name="warning" size={14} />The last Scan failed: {job.error ?? "unknown error"}</span>
+              : "Scan it to see where its space went. DiskLens only reads; it never deletes anything."}
         </Notice>
       );
     }
@@ -201,6 +214,7 @@ export function App() {
             {snapshot ? "Rescan" : "Scan"}
           </button>
         )}
+        <SponsorMenu />
         <div className="segmented theme" role="radiogroup" aria-label="Theme">
           {([["system", "computer"], ["light", "sun"], ["dark", "moon"]] as const).map(([t, icon]) => (
             <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} title={t[0]!.toUpperCase() + t.slice(1)}
@@ -266,6 +280,12 @@ export function App() {
               <ScanForm autoFocus onScan={(p) => { setNewRoot(undefined); void scan(p); }} onCancel={() => setNewRoot(undefined)} />
             </div>
           )}
+        </div>
+        <div className="label side-sponsor">
+          <Icon name="heart" size={12} />
+          {SPONSOR_LINKS.map((l, i) => (
+            <span key={l.href}>{i > 0 && " · "}<a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a></span>
+          ))}
         </div>
         <button type="button" className="side-collapse" onClick={toggleSidebar} aria-label={collapsed ? "Show the sidebar" : "Collapse the sidebar"}>
           <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={15} />

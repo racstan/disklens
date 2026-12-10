@@ -2,13 +2,13 @@
 ---
 # DiskLens's look and feel for its Dashboard (a local web page that browses a disk Snapshot as a tree).
 # Layout, type scale, spacing, heavy borders and offset shadows come from the family (see ../multimouse and
-# ../aiusagedashboard); the colour is new: a teal accent on ink (dark, the default) and warm cream (light).
+# ../aiusagedashboard); the colour is new: a teal accent on ink (dark) and warm cream (light); the theme follows the system by default.
 # The tree table is dense like TreeSize Free, but every row can carry a Culprit badge and a Stale mark.
 # 2026-12-10.
 version: alpha
 name: disklens
-description: "A dense, calm disk-space explorer: a TreeSize-style tree table with % of parent bars inside the family's bold boxes and offset shadows, teal on ink by default and teal on warm cream in light."
-default-theme: dark            # dark is the default; System / Light / Dark switch in the top bar, remembered
+description: "A dense, calm disk-space explorer: a TreeSize-style tree table with % of parent bars inside the family's bold boxes and offset shadows, teal on ink in dark and teal on warm cream in light, following the system theme by default."
+default-theme: system          # follows the system by default; System / Light / Dark switch in the top bar, remembered
 colors:
   dark:
     background: "#0B0F12"      # ink, a touch of teal in the black
