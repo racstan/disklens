@@ -24,4 +24,9 @@ ffmpeg -i out/raw/<file>.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +f
 ffmpeg -i out/raw/<file>.webm -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" assets/demo/demo.gif
 ```
 
+The thumbnail (`assets/demo/thumbnail.png`, also at the top of the README) is `thumbnail.html`
+rendered by `thumbnail.mjs`. Take its Dashboard picture first with
+`node thumbnail-dashboard.mjs assets/demo/tree-narrow.png 1220 900`; the CLI lines in the HTML are
+copied from `disklens culprits --under D:\` on the demo drive.
+
 Afterwards: `subst D: /d` and delete the demo folder.
