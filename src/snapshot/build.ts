@@ -2,7 +2,7 @@
 // files at or above the index minimum size, the marker files that say what a folder is, and the
 // Culprits found. Folder ids are given in depth-first order, so a folder's whole subtree is the id
 // range [id, last_id]: subtree questions are range scans.
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { CULPRIT_KINDS, type CulpritKind, type MatchItem, markerBit } from "../culprits/kinds.js";
 import type { GduEntry, GduJsonHandlers, GduMeta } from "./parse.js";
 
@@ -312,12 +312,13 @@ function findCulprits(db: DatabaseSync, filesMtime: number[]): number {
   const insert = db.prepare(
     "INSERT INTO culprits (kind, dir_id, file_id, path, dsize, asize, mtime, project_path, project_changed) VALUES (?,?,?,?,?,?,?,?,?)",
   );
-  const rows = db
-    .prepare(
-      `SELECT d.id, d.last_id, d.depth, d.cloud, d.name, d.path, d.markers, p.markers AS pmarkers, p.name AS pname, d.dsize, d.asize, d.mtime
-       FROM dirs d LEFT JOIN dirs p ON p.id = d.parent_id ORDER BY d.id`,
-    )
-    .iterate() as Iterable<DirRow>;
+  // Statements are held in variables and touched after their loops: on Node 22.13 an iterator doesn't
+  // keep its statement alive, and a collected statement ends the loop with "statement has been finalized".
+  const dirStatement = db.prepare(
+    `SELECT d.id, d.last_id, d.depth, d.cloud, d.name, d.path, d.markers, p.markers AS pmarkers, p.name AS pname, d.dsize, d.asize, d.mtime
+     FROM dirs d LEFT JOIN dirs p ON p.id = d.parent_id ORDER BY d.id`,
+  );
+  const rows = dirStatement.iterate() as Iterable<DirRow>;
   const stack: Ancestor[] = [];
   let skipUntil = 0;
   let count = 0;
@@ -357,11 +358,13 @@ function findCulprits(db: DatabaseSync, filesMtime: number[]): number {
     }
     stack.push({ id: row.id, last_id: row.last_id, path: row.path, markers: row.markers });
   }
+  keepAlive(dirStatement);
 
   if (FILE_KINDS.length > 0) {
-    const files = db
-      .prepare("SELECT f.id, f.dir_id, f.name, d.path AS dpath, d.name AS dname, d.markers AS dmarkers, f.dsize, f.asize, f.mtime FROM files f JOIN dirs d ON d.id = f.dir_id")
-      .iterate() as Iterable<{ id: number; dir_id: number; name: string; dpath: string; dname: string; dmarkers: number; dsize: number; asize: number; mtime: number }>;
+    const fileStatement = db.prepare(
+      "SELECT f.id, f.dir_id, f.name, d.path AS dpath, d.name AS dname, d.markers AS dmarkers, f.dsize, f.asize, f.mtime FROM files f JOIN dirs d ON d.id = f.dir_id",
+    );
+    const files = fileStatement.iterate() as Iterable<{ id: number; dir_id: number; name: string; dpath: string; dname: string; dmarkers: number; dsize: number; asize: number; mtime: number }>;
     for (const f of files) {
       if (insideAny(intervals, f.dir_id)) continue;
       const path = f.dpath.endsWith("\\") || f.dpath.endsWith("/") ? f.dpath + f.name : f.dpath + (f.dpath.includes("\\") ? "\\" : "/") + f.name;
@@ -371,8 +374,13 @@ function findCulprits(db: DatabaseSync, filesMtime: number[]): number {
       insert.run(kind.id, null, f.id, path, f.dsize, f.asize, f.mtime, null, null);
       count++;
     }
+    keepAlive(fileStatement);
   }
   return count;
+}
+
+function keepAlive(statement: StatementSync): void {
+  if (!statement.sourceSQL) throw new Error("unreachable");
 }
 
 function projectOf(stack: Ancestor[], kind: CulpritKind): Ancestor | undefined {
