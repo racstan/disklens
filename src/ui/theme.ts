@@ -1,10 +1,10 @@
-// Theme choice: System, Light or Dark (the default), saved in localStorage "disklens.theme". index.html
+// Theme choice: System (the default), Light or Dark, saved in localStorage "disklens.theme". index.html
 // applies it before the first paint; this keeps it up to date. <html data-theme> is "light" or "dark".
 
 export type ThemeChoice = "system" | "light" | "dark";
 export const THEME_KEY = "disklens.theme";
 
-export const parseTheme = (v: string | null | undefined): ThemeChoice => (v === "light" || v === "system" ? v : "dark");
+export const parseTheme = (v: string | null | undefined): ThemeChoice => (v === "light" || v === "dark" ? v : "system");
 
 export const resolveTheme = (c: ThemeChoice, systemDark: boolean): "light" | "dark" =>
   c === "dark" || (c === "system" && systemDark) ? "dark" : "light";
@@ -13,7 +13,7 @@ export function loadTheme(): ThemeChoice {
   try {
     return parseTheme(localStorage.getItem(THEME_KEY));
   } catch {
-    return "dark";
+    return "system";
   }
 }
 

@@ -7,9 +7,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css">
 <script>
-  // Apply the saved theme before the first paint, so a light/dark choice never flashes. Dark is the default.
+  // Apply the saved theme before the first paint, so a light/dark choice never flashes. System is the default.
   try {
-    const t = localStorage.getItem("disklens.theme") || "dark";
+    const t = localStorage.getItem("disklens.theme") || "system";
     const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   } catch {}
