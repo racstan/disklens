@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Getting started and how it works
+    url: https://github.com/racstan/disklens#install
+    about: Install, the CLI, the MCP server, the Dashboard and how sizes are measured.
+  - name: Report a security problem privately
+    url: https://github.com/racstan/disklens/security/advisories/new
+    about: Please don't post security problems in a public issue.

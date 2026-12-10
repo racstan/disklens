@@ -1,0 +1,58 @@
+name: Report a problem
+description: Something in DiskLens doesn't work, or setting it up went wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. A few details below make it much quicker to fix.
+        Check that paths, logs or error lines don't show anything private (DiskLens output lists your folders).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Paste any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The commands you ran, if you know them.
+      placeholder: |
+        1. disklens scan C:\
+        2. disklens culprits
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: DiskLens version
+      placeholder: "The first line disklens --version prints"
+    validations:
+      required: true
+  - type: input
+    id: drive
+    attributes:
+      label: What was scanned
+      description: The kind of drive or folder (SSD, hard disk, USB, network share, WSL), if it matters.
+      placeholder: 'C:\ on an NVMe SSD'
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Node.js version
+      placeholder: "Windows 11 · Node 22.13.0"
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - scan
+        - overview, list, culprits, largest or growth (CLI)
+        - ui (the Dashboard)
+        - mcp (the MCP server)
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, or the output of the command with the problem.

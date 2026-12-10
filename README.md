@@ -7,6 +7,15 @@
 
 # DiskLens
 
+<p>
+  <a href="https://www.npmjs.com/package/disklens"><img src="https://img.shields.io/npm/v/disklens" alt="npm"></a>
+  <a href="https://github.com/racstan/disklens/actions/workflows/ci.yml"><img src="https://github.com/racstan/disklens/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/node/v/disklens" alt="Node.js version">
+  <a href="#mcp-server"><img src="https://img.shields.io/badge/MCP-server-8A2BE2" alt="MCP server"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
+  <a href="https://github.com/sponsors/racstan"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa" alt="Sponsor"></a>
+</p>
+
 Explains where your disk space went, for people and AI agents: a CLI, an MCP server and a local
 dashboard in one npm package. DiskLens is read-only: it never deletes anything (see
 [docs/adr/0002](docs/adr/0002-read-only.md)).
@@ -180,3 +189,10 @@ DiskLens is source-available rather than open source: it is under the [PolyForm 
 use; commercial use needs a separate licence from the author
 ([docs/adr/0003](docs/adr/0003-polyform-noncommercial.md)). The gdu platform packages stay under gdu's
 own MIT licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+To use DiskLens at work or in a product, [ask for a commercial licence](https://github.com/racstan/disklens/issues/new?template=commercial_license.yml).
+
+## Sponsor
+
+If DiskLens saved you some space, you can support it through [GitHub Sponsors](https://github.com/sponsors/racstan)
+or [Buy Me a Coffee](https://buymeacoffee.com/rachitasthana).
