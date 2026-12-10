@@ -44,7 +44,8 @@ function context(ctx: QueryContext): { store: SnapshotStore; config: Config; now
   return { store, config: ctx.config ?? loadConfig(store.dataDir), now: ctx.now ?? Date.now() };
 }
 
-function isUnder(path: string, root: string): boolean {
+/** Whether a path is the Root itself or inside it (case-insensitive). */
+export function isUnder(path: string, root: string): boolean {
   const p = path.toLowerCase();
   const r = root.toLowerCase();
   if (p === r) return true;
