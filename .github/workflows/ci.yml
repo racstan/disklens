@@ -30,7 +30,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      # Not `npm ci` yet: the @disklens/gdu-* optional dependencies aren't on npm, so they can't be in
+      # the lockfile, and npm 11 refuses `npm ci` over that. Switch back to `npm ci` once they're
+      # published and `npm install` has written them into package-lock.json.
+      - run: npm install --no-audit --no-fund
+      - name: The lockfile didn't change
+        run: git diff --exit-code package-lock.json
       - run: npm run typecheck
       - name: Lay out the gdu platform packages (downloads and checks the pinned release)
         run: npm run fetch-gdu
