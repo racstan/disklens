@@ -8,3 +8,4 @@ dist/
 # Laid out by `npm run fetch-gdu` from pinned gdu releases; never committed.
 npm/
 .cache/
+build/
