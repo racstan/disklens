@@ -219,6 +219,20 @@ describe("the Snapshot store", () => {
     expect(existsSync(folder)).toBe(false);
   });
 
+  it("forgets one Root, saved and in memory, leaving the others", () => {
+    store = newStore();
+    snapshotOf(store, home());
+    snapshotOf(store, home());
+    expect(store.all()).toHaveLength(1);
+    expect(store.forget(HOME)).toBe(true);
+    expect(store.all()).toHaveLength(0);
+    expect(store.latest(HOME)).toBeUndefined();
+    expect(store.forget(HOME)).toBe(false);
+    snapshotOf(store, home(), { keep: false });
+    expect(store.forget(HOME)).toBe(true);
+    expect(store.latest(HOME)).toBeUndefined();
+  });
+
   it("keeps a Snapshot only in memory when Keep Snapshots is off", () => {
     store = newStore();
     const snap = snapshotOf(store, home(), { keep: false });

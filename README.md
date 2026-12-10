@@ -35,6 +35,7 @@ disklens largest --under C:\ --limit 20   # biggest files (--folders for folders
 disklens growth C:\                    # what grew since the previous Snapshot
 disklens scan-status                   # Scans running now
 disklens config get                    # settings; disklens config set staleAgeDays 60
+disklens forget C:\Programming         # delete DiskLens's Snapshots of a Root (--all for every Root)
 ```
 
 Every command prints a table; add `--json` to get exactly what the MCP tool of the same name returns.

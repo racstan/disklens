@@ -15,7 +15,7 @@ How a Scan becomes a Snapshot that answers questions in milliseconds. Words as i
 - `build.ts` loads `node:sqlite`: every folder (`dirs`) with gdu's totals, files at or above `indexMinFileSize` (`files`), marker files per folder (`markers` bits: package.json, Cargo.toml, `.git`, ...), and `culprits`.
 - Folder ids are depth-first, and each folder stores `last_id`: its subtree is the id range `[id, last_id]`, so "everything under X" is a range scan.
 - Online-only cloud files (OneDrive placeholders): on Windows gdu reports their disk usage at full size and zeroes their apparent size. The builder treats `asize == 0 && dsize > 0` files as placeholders, subtracts them from every folder's `dsize` and keeps them in `dirs.cloud`.
-- `store.ts` keeps `<data>/snapshots/<root key>/<time>.sqlite` and gdu's raw `<time>.json`, newest two per Root. Committed files never change (other processes may have them open); older ones are pruned. With Keep Snapshots off, the Snapshot stays in memory in the process that made it and there is no Growth.
+- `store.ts` keeps `<data>/snapshots/<root key>/<time>.sqlite` and gdu's raw `<time>.json`, newest two per Root. Committed files never change (other processes may have them open); older ones are pruned. With Keep Snapshots off, the Snapshot stays in memory in the process that made it and there is no Growth. `forget(root)` deletes one Root's Snapshots and `deleteSaved()` all of them (CLI `disklens forget <root> | --all`; not an MCP tool, so Agents can't remove them).
 
 ## Culprits (`src/culprits/kinds.ts`)
 

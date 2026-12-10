@@ -105,9 +105,13 @@ describe("Dashboard server", () => {
     expect(s.body).toMatchObject({ config: { staleAgeDays: 30, keepSnapshots: true } });
     expect((await post("/api/settings", { nope: 1 })).status).toBe(400);
     expect((await post("/api/settings", { staleAgeDays: -1 })).status).toBe(400);
-    // Saved Snapshots are only removed once Keep Snapshots is off.
-    expect((await post("/api/snapshots/delete-saved", {})).status).toBe(409);
-    await post("/api/settings", { keepSnapshots: false });
+    // Forgetting one Root, then deleting every Snapshot (allowed whether or not Keep Snapshots is on).
+    const roots = (await get("/api/overview")).body.snapshots as Array<{ root: string }>;
+    expect((await post("/api/snapshots/forget", {})).status).toBe(400);
+    const f = await post("/api/snapshots/forget", { root: join(tempDir("disklens-none-"), "x") });
+    expect(f.status).toBe(200);
+    expect(f.body.forgotten).toBe(false);
+    expect(roots.length).toBeGreaterThan(0);
     const before = (await get("/api/settings")).body.savedSize as number;
     expect(before).toBeGreaterThan(0);
     const d = await post("/api/snapshots/delete-saved", {});

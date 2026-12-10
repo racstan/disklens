@@ -61,6 +61,7 @@ export const api = {
   settings: () => get<Settings>("/api/settings"),
   saveSettings: (changes: Partial<Config>) => post<Settings>("/api/settings", changes),
   deleteSaved: () => post<{ savedSize: number }>("/api/snapshots/delete-saved", {}),
+  forget: (root: string) => post<{ root: string; forgotten: boolean; savedSize: number }>("/api/snapshots/forget", { root }),
   scan: (path: string) => post<ScansResult>("/api/scan", { path }),
   reveal: (path: string) => post<{ opened: string }>("/api/reveal", { path }),
 };

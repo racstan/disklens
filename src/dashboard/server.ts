@@ -2,7 +2,7 @@
 // the same DiskLens operations the CLI and MCP server use, so all three agree. It listens on 127.0.0.1
 // only, answers only requests addressed to localhost (no DNS rebinding) and takes changes only as JSON
 // from its own page (no cross-site posts). Read-only: nothing here deletes the User's files. The one
-// removal is DiskLens's own saved Snapshots, when the User asks for it after switching Keep Snapshots off.
+// removal is DiskLens's own Snapshots, when the User forgets a Root or clears them all.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -15,6 +15,13 @@ import { normalizeRoot } from "../roots.js";
 import { RootNotFoundError } from "../scan.js";
 
 export const DEFAULT_PORT = 4848;
+
+/** The message for a Snapshot that couldn't be deleted (a Scan is running, or another program has it open). */
+function inUse(error: unknown): string {
+  const message = (error as Error).message;
+  if (message.startsWith("A Scan")) return message;
+  return `Some Snapshots are in use by another DiskLens program (such as the MCP server), so they weren't all removed. Close it and try again. (${message})`;
+}
 export const APP_ID = "disklens";
 
 export interface DashboardOptions {
@@ -234,16 +241,20 @@ export function createDashboard(options: DashboardOptions): { handle(req: Incomi
         return { config, dataDir: lens.dataDir, savedSize: lens.store.savedSize() };
       }
       case "POST /api/snapshots/delete-saved": {
-        if (lens.config().keepSnapshots) throw new HttpError(409, "Switch Keep Snapshots off first.", "keep-on");
-        if (lens.scanStatus().scans.some((s) => s.status === "running" || s.status === "queued")) {
-          throw new HttpError(409, "A Scan is running. Try again when it has finished.", "scan-running");
-        }
         try {
-          lens.store.deleteSaved();
+          return lens.forgetAll();
         } catch (error) {
-          throw new HttpError(409, `Some Snapshots are in use by another DiskLens program (such as the MCP server), so they weren't all removed. Close it and try again. (${(error as Error).message})`, "in-use");
+          throw new HttpError(409, inUse(error), "in-use");
         }
-        return { savedSize: lens.store.savedSize() };
+      }
+      case "POST /api/snapshots/forget": {
+        const body = await readJson(req);
+        if (typeof body.root !== "string" || !body.root) throw new HttpError(400, "Give the Root to forget.");
+        try {
+          return lens.forget(body.root);
+        } catch (error) {
+          throw new HttpError(409, inUse(error), "in-use");
+        }
       }
       case "POST /api/reveal": {
         const body = await readJson(req);
