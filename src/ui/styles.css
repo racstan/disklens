@@ -1340,3 +1340,10 @@ button.th:hover {
 .btn.armed { background: var(--danger); border-color: var(--danger); color: #fff; }
 .side-group { display: block; margin: 4px 0; font-size: 11px; }
 .scan-error.block { display: flex; margin-bottom: 6px; }
+
+/* Growth: folder names open the folder; the trail leads back up. */
+.table.growth .t-path .link-btn { font: inherit; padding: 0; color: inherit; }
+.table.growth .t-path .link-btn:hover { color: var(--primary); }
+.growth-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 0 12px; font-size: 13px; }
+.growth-trail .link-btn { font: inherit; padding: 0 2px; }
+.growth-trail .sep { color: var(--text-muted); padding: 0 2px; }

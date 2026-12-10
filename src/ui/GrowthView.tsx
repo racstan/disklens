@@ -1,4 +1,6 @@
-// Growth: how the Root and its sub-folders changed since the previous Snapshot.
+// Growth: how the Root and its sub-folders changed since the previous Snapshot. A folder that grew
+// or shrank opens to show which of its own sub-folders changed.
+import { useEffect, useState } from "react";
 import { api, ApiError } from "./api.ts";
 import { bytes, shortAge } from "./format.ts";
 import { Notice, RowActions, useLoad } from "./parts.tsx";
@@ -6,7 +8,10 @@ import { Notice, RowActions, useLoad } from "./parts.tsx";
 const signed = (n: number) => (n > 0 ? `+${bytes(n)}` : bytes(n));
 
 export function GrowthView({ root, platform, snapshotKey }: { root: string; platform: string; snapshotKey: string }) {
-  const { data, error, loading } = useLoad(() => api.growth(root), `${root}|${snapshotKey}`);
+  const [at, setAt] = useState(root);
+  useEffect(() => setAt(root), [root, snapshotKey]);
+  const { data, error, loading } = useLoad(() => api.growth(at), `${at}|${snapshotKey}`);
+  const trail = crumbs(root, at);
   if (error) {
     const plain = error instanceof ApiError && error.code === "no-growth";
     return (
@@ -26,6 +31,20 @@ export function GrowthView({ root, platform, snapshotKey }: { root: string; plat
           <span className="stat-value">{signed(data.change)}</span>
         </div>
       </div>
+      {trail.length > 1 && (
+        <nav className="growth-trail mono" aria-label="Folder">
+          {trail.map((c, i) =>
+            i < trail.length - 1 ? (
+              <span key={c.path}>
+                <button type="button" className="link-btn" onClick={() => setAt(c.path)}>{c.name}</button>
+                <span className="sep">{sep(root)}</span>
+              </span>
+            ) : (
+              <span key={c.path}>{c.name}</span>
+            ),
+          )}
+        </nav>
+      )}
       {data.entries.length === 0 ? (
         <Notice title="Nothing changed">No folder directly under {data.path} grew or shrank between the two Snapshots.</Notice>
       ) : (
@@ -42,7 +61,13 @@ export function GrowthView({ root, platform, snapshotKey }: { root: string; plat
             {data.entries.map((e) => (
               <div key={e.path} className="trow">
                 <span className="t-path mono" title={e.path}>
-                  {e.name}
+                  {e.status === "same" || e.status === "gone" ? (
+                    e.name
+                  ) : (
+                    <button type="button" className="link-btn" onClick={() => setAt(e.path)} title={`What changed inside ${e.name}`}>
+                      {e.name}
+                    </button>
+                  )}
                   {e.status === "new" ? " (new)" : e.status === "gone" ? " (gone)" : ""}
                 </span>
                 <span className="t-num">{bytes(e.before)}</span>
@@ -56,4 +81,19 @@ export function GrowthView({ root, platform, snapshotKey }: { root: string; plat
       )}
     </>
   );
+}
+
+const sep = (root: string) => (root.includes("\\") ? "\\" : "/");
+
+/** The folders from the Root down to `at`, for the breadcrumb. */
+function crumbs(root: string, at: string): Array<{ name: string; path: string }> {
+  const s = sep(root);
+  const out = [{ name: root, path: root }];
+  const rest = at.slice(root.length).split(/[\\/]/).filter(Boolean);
+  let path = root;
+  for (const name of rest) {
+    path = path.endsWith(s) ? path + name : path + s + name;
+    out.push({ name, path });
+  }
+  return out;
 }

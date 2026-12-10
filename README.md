@@ -11,6 +11,12 @@ Explains where your disk space went, for people and AI agents: a CLI, an MCP ser
 dashboard in one npm package. DiskLens is read-only: it never deletes anything (see
 [docs/adr/0002](docs/adr/0002-read-only.md)).
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.gif" alt="DiskLens Dashboard: opening folders in the Tree, the Culprits list, Growth since the last scan, and the dark theme" width="960">
+</p>
+
+<p align="center"><a href="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/demo.mp4">Watch the demo video (MP4, 35 s)</a></p>
+
 ## Install
 
 Needs Node 22.13 or newer.
@@ -64,10 +70,42 @@ disklens ui --port 5000 --no-open
 A local page that browses a Snapshot as a tree, like TreeSize: Name, Size, Files, Folders, % of parent,
 Last modified and a Culprit badge with a Stale mark on each row, loaded as you open folders. Copy a
 path or a Culprit's command, or open a folder in Explorer / Finder. Culprits (grouped by kind, Stale
-first, with how to free each), Growth since the previous Snapshot, Settings, and Rescan with
+first, with how to free each), Growth since the previous Snapshot (click a folder to go deeper), Settings, and Rescan with
 progress. The sidebar lists drives and scanned Roots and can be collapsed. Light or dark follows the system by
 default. It listens on this computer only, shares Snapshots with the CLI and the MCP server, and
 never deletes anything. How it works: [docs/architecture/dashboard.md](docs/architecture/dashboard.md).
+
+### Screenshots
+
+These come from a made-up demo drive (see [scripts/demo](scripts/demo/README.md)), so the folders are examples.
+
+**Tree:** every folder with its size, share of its parent and Culprit badge.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/tree-dark.png">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/tree-light.png" alt="The Tree: folders with sizes, bars, dates and Culprit badges such as Rust build output and a Stale Python virtual environment">
+</picture>
+
+**Culprits:** known space users grouped by kind, Stale ones first, with how to free each.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/culprits-dark.png">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/culprits-light.png" alt="The Culprits view: 202.5 GB of Culprits, 8.4 GB Stale, grouped by kind with paths and commands">
+</picture>
+
+**Growth:** what grew since the previous Snapshot; click a folder to see what grew inside it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/growth-dark.png">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/growth-light.png" alt="The Growth view inside Users/sam: AppData +11.3 GB, .ollama +5.9 GB, Code +5.0 GB, Downloads +3.1 GB">
+</picture>
+
+**Settings**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/settings-dark.png">
+  <img src="https://raw.githubusercontent.com/racstan/disklens/main/assets/demo/settings-light.png" alt="Settings: Keep Snapshots, Delete all Snapshots, size type, smallest file to list, stale age, folders to skip">
+</picture>
 
 ## MCP server
 
@@ -127,6 +165,8 @@ npm run build          # also bundles the Dashboard page (src/ui) into dist/ui
 
 `npm run fetch-gdu -- --current` lays out only this computer's platform. The gdu version and the
 checksums are pinned in `scripts/lib/gdu-release.ts`; the binaries are never committed.
+
+The README screenshots, GIF and video are recorded from a made-up drive: [scripts/demo/README.md](scripts/demo/README.md).
 
 ## Licence
 
