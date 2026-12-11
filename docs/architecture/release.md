@@ -6,6 +6,22 @@ see [ADR 0001](../adr/0001-ship-upstream-gdu-binaries.md)), and `disklens`, whic
 
 ## Steps
 
+Releases are published by `.github/workflows/release.yml` through npm's trusted publishing: no token
+or one-time code. Each of the seven packages trusts that workflow (npmjs.com, package Settings,
+Trusted Publisher: `racstan` / `disklens` / `release.yml`).
+
+1. Set the version in `package.json` and in its six `optionalDependencies`, run `npm install` so the
+   lockfile follows, and merge that to `main`.
+2. Tag the merged commit and push the tag: `git tag -a v<version> -m "disklens <version>"`, then
+   `git push origin v<version>`.
+3. The workflow checks that the tag, the version and the six `optionalDependencies` agree, downloads
+   and checks gdu, typechecks, tests, builds, packs with `scripts/pack-release.py`, then publishes the
+   gdu packages first and `disklens` last. A version already on npm is skipped, so a failed run can be
+   started again from the Actions tab ("Run workflow" publishes the version in `package.json`).
+4. Check it: `npm view disklens`, then `npm i -g disklens` and `disklens overview` on a clean machine.
+
+## By hand (if the workflow can't be used)
+
 1. Set the version in `package.json` and in its six `optionalDependencies`.
 2. Lay out the platform packages, check, build and pack:
 
