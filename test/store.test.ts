@@ -118,7 +118,7 @@ describe("Snapshots of Roots covered by a newer Scan", () => {
     const code = p("Programming");
     const old = snapshotOf(store, tree(code), { takenAt: T });
     snapshotOf(store, tree(TOP), { takenAt: T + HOUR });
-    expect(old.db.isOpen).toBe(false);
+    expect(() => old.db.prepare("SELECT 1")).toThrow(); // closed (isOpen needs a newer Node than 22.13)
     expect(saved(code)).toEqual([]);
   });
 });
