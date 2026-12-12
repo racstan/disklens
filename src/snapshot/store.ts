@@ -2,11 +2,11 @@
 // <time>.json, in <data folder>/snapshots/<root key>/. A committed Snapshot file is never changed, only
 // added and later pruned, so other processes (the Dashboard, the MCP server) can keep reading theirs.
 // With Keep Snapshots off a new Snapshot stays in this process's memory and nothing is written.
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dataDir as defaultDataDir } from "../config.js";
-import { normalizeRoot, rootKey } from "../roots.js";
+import { isInside, normalizeRoot, rootKey } from "../roots.js";
 
 export interface SnapshotMeta {
   root: string;
@@ -127,7 +127,9 @@ export class SnapshotStore {
       this.memory.delete(key);
     }
     this.prune(prepared.root);
-    return this.openFile(prepared.final.db);
+    const snapshot = this.openFile(prepared.final.db);
+    this.dropCovered(prepared.root, snapshot.meta.startedAt);
+    return snapshot;
   }
 
   /** Throws away a build that failed. */
@@ -242,15 +244,59 @@ export class SnapshotStore {
 
   /** Keeps the newest two Snapshots. A file another process still has open is left for next time. */
   private prune(root: string): void {
-    for (const file of this.savedFiles(root).slice(KEEP)) {
-      this.open.get(file)?.db.close();
-      this.open.delete(file);
-      for (const f of [file, file.replace(/\.sqlite$/, ".json")]) {
-        try {
-          rmSync(f, { force: true });
-        } catch {
-          // Still open elsewhere (Windows); pruned on a later Scan.
-        }
+    for (const file of this.savedFiles(root).slice(KEEP)) this.removeSaved(file);
+  }
+
+  /**
+   * Deletes the saved Snapshots of every other Root inside `root` that finished before the new Scan of
+   * `root` started: the new Snapshot covers the same files and is newer. Snapshots taken since stay.
+   */
+  private dropCovered(root: string, startedAt: number): void {
+    const base = join(this.dataDir, "snapshots");
+    if (!existsSync(base)) return;
+    const ownKey = rootKey(root);
+    for (const key of readdirSync(base)) {
+      if (key === ownKey) continue;
+      const dir = join(base, key);
+      const files = this.savedFilesIn(dir);
+      const otherRoot = files[0] ? this.readMeta(files[0])?.root : undefined;
+      if (!otherRoot || !isInside(otherRoot, root)) continue;
+      for (const file of files) {
+        const finishedAt = this.readMeta(file)?.takenAt;
+        if (finishedAt !== undefined && finishedAt <= startedAt) this.removeSaved(file);
+      }
+      try {
+        rmdirSync(dir); // only if nothing is left in it
+      } catch {
+        // Not empty: Snapshots still open elsewhere, newer ones, or a Scan of that Root writing into it.
+      }
+    }
+  }
+
+  /** A saved Snapshot's meta, or undefined if it can't be read (being written, or damaged). */
+  private readMeta(file: string): SnapshotMeta | undefined {
+    const open = this.open.get(file);
+    if (open) return open.meta;
+    let db: DatabaseSync | undefined;
+    try {
+      db = new DatabaseSync(file, { readOnly: true });
+      return new Snapshot(db, file).meta;
+    } catch {
+      return undefined;
+    } finally {
+      db?.close();
+    }
+  }
+
+  /** Deletes one saved Snapshot (index and raw JSON). A file another process still has open is left for next time. */
+  private removeSaved(file: string): void {
+    this.open.get(file)?.db.close();
+    this.open.delete(file);
+    for (const f of [file, file.replace(/\.sqlite$/, ".json")]) {
+      try {
+        rmSync(f, { force: true });
+      } catch {
+        // Still open elsewhere (Windows); removed on a later Scan.
       }
     }
   }

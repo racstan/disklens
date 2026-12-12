@@ -27,3 +27,17 @@ export function rootKey(root: string, platform = process.platform): string {
   const hash = createHash("sha1").update(id).digest("hex").slice(0, 8);
   return `${slug}-${hash}`;
 }
+
+/**
+ * True if `path` lies inside `root` (a descendant, not the Root itself). Case-insensitive on Windows and
+ * macOS, separator-aware, so C:\Prog doesn't contain C:\Programming2.
+ */
+export function isInside(path: string, root: string, platform = process.platform): boolean {
+  const fold = (p: string) => (platform === "linux" ? p : p.toLowerCase());
+  const child = fold(normalizeRoot(path, platform));
+  const parent = fold(normalizeRoot(root, platform));
+  if (child === parent) return false;
+  const sep = platform === "win32" ? "\\" : "/";
+  const prefix = parent.endsWith(sep) ? parent : parent + sep; // a drive or filesystem root already ends in one
+  return child.startsWith(prefix);
+}

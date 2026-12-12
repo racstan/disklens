@@ -64,6 +64,12 @@ Every command prints a table; add `--json` to get exactly what the MCP tool of t
 Every answer says how old its Snapshot is: scan again when it is too old. Without `--under`,
 `culprits` and `largest` answer for every scanned Root.
 
+DiskLens keeps the latest and previous Snapshot of each Root (for Growth). When a Scan of a Root
+finishes, the older Snapshots of Roots inside it are deleted: after `disklens scan C:\`, earlier
+Snapshots of `C:\Users\ana` or `C:\Programming` go, so the same files aren't stored twice and answers
+come from the newer Scan. Scan the inner Root again to get its own Growth back. `forget` deletes a
+Root's Snapshots by hand.
+
 Settings (`disklens config set <key> <value>`): `keepSnapshots` (true: save Snapshots to disk, needed
 for Growth), `sizeType` (`disk` or `apparent`), `indexMinFileSize` (bytes, default 1 MB),
 `staleAgeDays` (default 90), `ignoredFolders` (paths separated by `;` on Windows and `:` elsewhere,

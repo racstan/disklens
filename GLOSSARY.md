@@ -49,7 +49,7 @@ The change in Disk usage under a Root between its latest Snapshot and the one be
 _Avoid_: diff, delta, change
 
 **Keep Snapshots**
-The User's choice of whether Snapshots are saved to disk. When it is off, a Snapshot exists only while the program that made it is running, and there is no Growth.
+The User's choice of whether Snapshots are saved to disk. Each Root keeps its latest and previous saved Snapshot; a newer Scan of a Root above it replaces both. When it is off, a Snapshot exists only while the program that made it is running, and there is no Growth.
 _Avoid_: private mode, cache setting
 
 **Dashboard**
