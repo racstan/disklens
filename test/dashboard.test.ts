@@ -119,6 +119,25 @@ describe("Dashboard server", () => {
     expect(d.body).toEqual({ savedSize: 0 });
   });
 
+  it("turns quick Rescans on and off, and can't set them through plain settings", async () => {
+    const { get, post } = await setup();
+    const before = (await get("/api/settings")).body.quickRescans as Record<string, unknown>;
+    expect(before).toMatchObject({ on: false, admin: "prompt", supported: process.platform !== "linux" });
+    expect(before.warning).toContain("sends nothing anywhere");
+    expect((await post("/api/settings", { quickRescans: true })).status).toBe(400);
+    expect((await post("/api/quick-rescans", {})).status).toBe(400);
+    expect((await post("/api/quick-rescans", { on: true, admin: "service" })).status).toBe(400);
+    const on = await post("/api/quick-rescans", { on: true });
+    if (process.platform === "linux") {
+      expect(on.body).toMatchObject({ config: { quickRescans: false }, error: expect.stringContaining("Linux") });
+      return;
+    }
+    // Prompt mode, no bigger change log: nothing on the drive changes, so no admin prompt.
+    expect(on.body).toMatchObject({ config: { quickRescans: true }, quickRescans: { on: true } });
+    expect(on.body.error).toBeUndefined();
+    expect((await post("/api/quick-rescans", { on: false })).body).toMatchObject({ config: { quickRescans: false } });
+  });
+
   it("opens only folders and files inside a Snapshot", async () => {
     const { root, post, revealed } = await setup();
     expect((await post("/api/reveal", { path: join(root, "Videos") })).status).toBe(200);

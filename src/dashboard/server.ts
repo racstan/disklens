@@ -8,6 +8,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, extname, join, normalize, sep } from "node:path";
+import { disableQuickRescans, enableQuickRescans, quickRescanStatus } from "../changelog/setting.js";
 import { type Config, ConfigError, saveConfig } from "../config.js";
 import { DiskLens } from "../operations.js";
 import { children, NoGrowthError, NoSnapshotError, PathNotInSnapshotError, snapshotFor } from "../queries.js";
@@ -201,6 +202,13 @@ export function createDashboard(options: DashboardOptions): { handle(req: Incomi
   const reveal = options.reveal ?? ((t: RevealTarget) => revealInFileManager(t, platform));
   const uiDir = normalize(options.uiDir).replace(/[\\/]+$/, "");
 
+  const settings = async () => ({
+    config: lens.config(),
+    dataDir: lens.dataDir,
+    savedSize: lens.store.savedSize(),
+    quickRescans: await quickRescanStatus(lens.config(), lens.dataDir),
+  });
+
   const api = async (method: string, url: URL, req: IncomingMessage): Promise<unknown> => {
     const route = `${method} ${url.pathname}`;
     switch (route) {
@@ -222,7 +230,25 @@ export function createDashboard(options: DashboardOptions): { handle(req: Incomi
       case "GET /api/scans":
         return lens.scanStatus();
       case "GET /api/settings":
-        return { config: lens.config(), dataDir: lens.dataDir, savedSize: lens.store.savedSize() };
+        return settings();
+      case "POST /api/quick-rescans": {
+        // Turning quick Rescans on or off, or changing how they get admin rights, can change the drives
+        // (the change log's size, the scheduled task) behind a UAC prompt on this PC.
+        const body = await readJson(req);
+        if (typeof body.on !== "boolean") throw new HttpError(400, "Say whether quick Rescans are to be on.");
+        if (body.admin !== undefined && body.admin !== "prompt" && body.admin !== "task") throw new HttpError(400, 'admin must be "prompt" or "task".');
+        const ctx = { dataDir: lens.dataDir, config: lens.config() };
+        const result = body.on
+          ? await enableQuickRescans(
+              {
+                ...(body.admin !== undefined && { admin: body.admin as "prompt" | "task" }),
+                ...(body.growJournal === true && { enlargeFor: lens.store.all().map((s) => s.meta.root) }),
+              },
+              ctx,
+            )
+          : await disableQuickRescans(ctx);
+        return { ...(await settings()), ...(!result.ok && { error: result.error }) };
+      }
       case "POST /api/scan": {
         const body = await readJson(req);
         if (typeof body.path !== "string" || !body.path) throw new HttpError(400, "Give the folder or drive to scan.");
@@ -237,8 +263,8 @@ export function createDashboard(options: DashboardOptions): { handle(req: Incomi
           if (!CONFIG_KEYS.includes(key as keyof Config)) throw new HttpError(400, `Unknown setting "${key}".`);
           (changes as Record<string, unknown>)[key] = body[key];
         }
-        const config = saveConfig(changes, lens.dataDir);
-        return { config, dataDir: lens.dataDir, savedSize: lens.store.savedSize() };
+        saveConfig(changes, lens.dataDir);
+        return settings();
       }
       case "POST /api/snapshots/delete-saved": {
         try {
