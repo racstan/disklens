@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, stat
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dataDir as defaultDataDir } from "../config.js";
+import type { ChangeLogPosition } from "../changelog/types.js";
 import { isInside, normalizeRoot, rootKey } from "../roots.js";
 
 export interface SnapshotMeta {
@@ -25,6 +26,10 @@ export interface SnapshotMeta {
   ignoredFolders: string[];
   indexMinFileSize: number;
   platform: string;
+  /** Where the drive's change log stood when the Scan started, if it was read. */
+  changeLog?: ChangeLogPosition;
+  /** Set when the Snapshot came from a quick Rescan. */
+  quick?: { changes: number; walked: number };
 }
 
 export class Snapshot {
@@ -55,6 +60,8 @@ export class Snapshot {
       ignoredFolders: JSON.parse(m.ignoredFolders ?? "[]") as string[],
       indexMinFileSize: num("indexMinFileSize"),
       platform: m.platform ?? process.platform,
+      ...(m.changeLog ? { changeLog: JSON.parse(m.changeLog) as ChangeLogPosition } : {}),
+      ...(m.quick ? { quick: JSON.parse(m.quick) as { changes: number; walked: number } } : {}),
     };
   }
 

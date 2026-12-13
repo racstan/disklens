@@ -25,8 +25,9 @@ export interface GduEntry {
 
 export interface GduJsonHandlers {
   meta?(meta: GduMeta): void;
-  dirStart(entry: GduEntry): void;
-  file(entry: GduEntry): void;
+  /** `raw` is the entry's JSON text as it was read. */
+  dirStart(entry: GduEntry, raw: string): void;
+  file(entry: GduEntry, raw: string): void;
   dirEnd(): void;
 }
 
@@ -45,6 +46,8 @@ export class GduJsonParser {
   private inObject = false;
   private inString = false;
   private carry = "";
+  /** While > 0, the depth of a folder whose contents are being skipped. */
+  private skipDepth = 0;
   /** Characters read so far. */
   chars = 0;
   /** Entries (folders and files) read so far. */
@@ -101,7 +104,12 @@ export class GduJsonParser {
           this.depth++;
           if (this.depth >= 2) this.pendingDir = true;
         } else if (ch === CLOSE_BRACKET) {
-          if (this.depth >= 2) this.handlers.dirEnd();
+          if (this.skipDepth > 0) {
+            if (this.depth === this.skipDepth) {
+              this.skipDepth = 0;
+              this.handlers.dirEnd();
+            }
+          } else if (this.depth >= 2) this.handlers.dirEnd();
           this.depth--;
           if (this.depth < 0) throw new GduJsonError("gdu's JSON has an unmatched ].");
         } else if (ch === OPEN_BRACE) {
@@ -122,7 +130,19 @@ export class GduJsonParser {
     }
   }
 
+  /**
+   * Called from dirStart: the folder's contents are neither parsed nor reported, only its dirEnd. Much
+   * faster than reading them, for a caller that only needs part of the tree.
+   */
+  skipCurrentDir(): void {
+    this.skipDepth = this.depth;
+  }
+
   private emit(json: string): void {
+    if (this.skipDepth > 0) {
+      this.pendingDir = false;
+      return;
+    }
     let value: unknown;
     try {
       value = JSON.parse(json);
@@ -138,9 +158,9 @@ export class GduJsonParser {
     this.entries++;
     if (this.pendingDir) {
       this.pendingDir = false;
-      this.handlers.dirStart(value as GduEntry);
+      this.handlers.dirStart(value as GduEntry, json);
     } else {
-      this.handlers.file(value as GduEntry);
+      this.handlers.file(value as GduEntry, json);
     }
   }
 }
