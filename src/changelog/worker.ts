@@ -152,7 +152,8 @@ export function installReader(name: string): { nodePath: string; workerPath: str
   for (const f of ["worker.js", "windows.js", "types.js"]) copyFileSync(join(here, f), join(folder, "changelog", f));
   copyFileSync(join(here, "..", "roots.js"), join(folder, "roots.js"));
   writeFileSync(join(folder, "package.json"), `${JSON.stringify({ type: "module", private: true })}\n`);
-  const koffi = dirname(createRequire(import.meta.url).resolve("koffi/package.json"));
+  // koffi's exports don't include its package.json; its main file sits in the package's root folder.
+  const koffi = dirname(createRequire(import.meta.url).resolve("koffi"));
   cpSync(koffi, join(folder, "node_modules", "koffi"), { recursive: true });
   const nodePath = join(folder, "node.exe");
   copyFileSync(process.execPath, nodePath);

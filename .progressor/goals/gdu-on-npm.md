@@ -48,14 +48,18 @@
   - finished: 2026-12-10T08:38:56.747Z
   - added: 2026-12-10T08:31:53.372Z by AI
   - updated: 2026-12-10T08:38:57.097Z by AI
-- [/] CI build and pack ^t4
+- [x] CI build and pack ^t4
   - summary: GitHub Actions: typecheck, tests, and npm pack of all packages on Windows, macOS and Linux; publishing stays a manual, asked-for step.
   - code: `.github/workflows/ci.yml`
+  - commits: 27041da
+  - branch: main
+  - tests: CI green: 6/6 jobs (ubuntu, macos, windows x node 22.13.0, 24)
   - estimate: 1h 30m
-  - timing since: 2026-12-10T08:38:56.748Z
+  - time spent: 13m
   - started: 2026-12-10T08:38:56.748Z
+  - finished: 2026-12-10T08:52:09.259Z
   - added: 2026-12-10T08:31:53.372Z by AI
-  - updated: 2026-12-10T08:38:56.748Z by AI
+  - updated: 2026-12-10T08:52:09.432Z by AI
 
 ## Decisions
 
@@ -67,3 +71,15 @@
   - added: 2026-12-10T08:38:57.105Z by AI
 - DISKLENS_GDU_PATH overrides the bundled gdu, for unsupported platforms and installs that skipped optional dependencies. ^c4
   - added: 2026-12-10T08:38:57.108Z by AI
+- CI uses `npm install` (with a lockfile-unchanged check) instead of `npm ci` until the platform packages are published; npm 11 refuses npm ci while unpublished optionalDependencies are missing from the lockfile. ^c5
+  - added: 2026-12-10T08:52:09.436Z by AI
+
+## Notes
+
+- [ ] Before the first npm publish: create the @disklens npm org, publish the six platform packages from Linux/macOS, run npm install to write them into package-lock.json, then switch CI back from `npm install` to `npm ci`. Folder rename Disktree -> DiskLens is still the Developer's to do. ^n1
+  - added: 2026-12-10T08:50:37.240Z by AI
+
+## Hand tests
+
+- [ ] After the first publish (needs your go-ahead and the @disklens npm org): in an empty folder on Windows run `npm i disklens` then `npx disklens --version`, and check it prints gdu v5.38.0. ^h1
+  - added: 2026-12-10T08:52:09.476Z by AI
