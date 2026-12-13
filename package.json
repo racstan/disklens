@@ -61,7 +61,8 @@
     "@disklens/gdu-linux-arm64": "0.0.1",
     "@disklens/gdu-linux-x64": "0.0.1",
     "@disklens/gdu-win32-arm64": "0.0.1",
-    "@disklens/gdu-win32-x64": "0.0.1"
+    "@disklens/gdu-win32-x64": "0.0.1",
+    "koffi": "^3.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
