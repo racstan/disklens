@@ -195,6 +195,8 @@ describe.runIf(process.platform === "win32")("the real change log", () => {
 
       const read = await readChangesSince(base, since);
       if (!read.ok) {
+        // GitHub's Windows runners are elevated, so there the journal must be read for real.
+        if (process.env.GITHUB_ACTIONS) expect(read).toMatchObject({ ok: true });
         expect(read.reason).toBe("needs-admin"); // not elevated, as on a developer's machine
         return;
       }
