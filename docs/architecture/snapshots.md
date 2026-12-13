@@ -8,6 +8,7 @@ How a Scan becomes a Snapshot that answers questions in milliseconds. Words as i
 2. Run gdu with `--non-interactive --no-progress --no-delete --no-spawn-shell --no-view-file --output-file -`, the Ignored folders as `--ignore-dirs` (plus `/proc,/dev,/sys,/run` on Linux, which `-i` would otherwise drop), a `--config-file` that doesn't exist (so the User's `~/.gdu.yaml` can't change a Scan) and a `--log-file`.
 3. gdu prints nothing while it walks when piped, and writes all of its JSON only at the end. Progress is therefore `scanning` (elapsed time, with the previous Snapshot's item count as an estimate), then `indexing` (items read).
 4. Unreadable folders come from gdu's log (`msg="open <path>: Access is denied."`).
+5. With quick Rescans on, a Rescan first tries to update the latest Snapshot from the drive's change log instead: `docs/architecture/change-log.md`.
 
 ## Snapshot (`src/snapshot/`)
 

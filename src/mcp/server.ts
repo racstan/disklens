@@ -23,7 +23,7 @@ function answer(run: () => unknown): ToolResult {
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const SIZES = "Sizes are bytes; every answer says how old its Snapshot is.";
 
-export function createServer(lens: DiskLens = new DiskLens()): McpServer {
+export function createServer(lens: DiskLens = new DiskLens({ adminPrompts: false })): McpServer {
   const server = new McpServer(
     { name: "disklens", version: VERSION },
     {
@@ -67,7 +67,8 @@ export function createServer(lens: DiskLens = new DiskLens()): McpServer {
   server.registerTool(
     "scan_status",
     {
-      description: "The Scans started here or running in another DiskLens program: status, phase, items read, time, and the Snapshot age.",
+      description:
+        "The Scans started here or running in another DiskLens program: status, phase, items read, time, and the Snapshot age. With quick Rescans on (a setting the User turns on), a finished Scan says whether it updated only what the drive's change log listed, or why it was a full Scan.",
       inputSchema: { path: z.string().optional().describe("Only this Root.") },
       annotations: readOnly,
     },
@@ -136,7 +137,7 @@ export function createServer(lens: DiskLens = new DiskLens()): McpServer {
 }
 
 /** Runs the server on stdin/stdout until the client closes it. */
-export async function serveStdio(lens: DiskLens = new DiskLens()): Promise<void> {
+export async function serveStdio(lens: DiskLens = new DiskLens({ adminPrompts: false })): Promise<void> {
   const server = createServer(lens);
   await server.connect(new StdioServerTransport());
 }

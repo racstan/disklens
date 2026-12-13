@@ -1,5 +1,6 @@
 // Settings: the fields of config.json. Switching Keep Snapshots off offers to delete the saved Snapshots
-// (DiskLens's own files; never the User's).
+// (DiskLens's own files; never the User's). Quick Rescans are turned on through their own panel, which
+// shows what they read first.
 import { useEffect, useState } from "react";
 import { api, type Config, type Settings } from "./api.ts";
 import { bytes } from "./format.ts";
@@ -191,6 +192,130 @@ export function SettingsView({ onChanged }: { onChanged: () => void }) {
           <button type="button" className="btn primary" disabled={!dirty} onClick={saveFields}>Save</button>
         </div>
       </section>
+
+      {settings.quickRescans.supported && <QuickRescansPanel settings={settings} onSettings={take} onChanged={onChanged} />}
+    </div>
+  );
+}
+
+const ADMIN_HELP = {
+  prompt: "Windows asks for admin rights at each quick Rescan.",
+  task: "A background task, installed once, reads the change log when DiskLens asks: one prompt now, none later. Turning quick Rescans off removes it.",
+};
+
+/**
+ * Quick Rescans (docs/adr/0005): off by default. Turning them on shows what they read first; on Windows
+ * it also picks how they get admin rights and offers a bigger change log, behind one UAC prompt.
+ */
+function QuickRescansPanel({ settings, onSettings, onChanged }: { settings: Settings; onSettings: (s: Settings) => void; onChanged: () => void }) {
+  const toast = useToast();
+  const q = settings.quickRescans;
+  const windows = q.warning.includes("Windows");
+  const [asking, setAsking] = useState(false);
+  const [admin, setAdmin] = useState<"prompt" | "task">(q.admin);
+  const [grow, setGrow] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const change = async (body: { on: boolean; admin?: "prompt" | "task"; growJournal?: boolean }, said: string) => {
+    setBusy(true);
+    try {
+      const s = await api.quickRescans(body);
+      onSettings(s);
+      onChanged();
+      if (s.error) toast(s.error, true);
+      else toast(said);
+      return !s.error;
+    } catch (e) {
+      toast((e as Error).message, true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Quick Rescans</h2>
+      <div className="form-row">
+        <div>
+          <label className="form-label" htmlFor="quick">Quick Rescans</label>
+          <div className="form-help">
+            A Rescan updates only what the {windows ? "drive's change log" : "disk's record of file changes"} lists since the last Scan, instead of
+            reading every folder again. When the log doesn't reach back that far, it takes a full Scan. Needs Keep Snapshots.
+          </div>
+        </div>
+        <button id="quick" type="button" role="switch" aria-checked={q.on} className={`switch ${q.on ? "on" : ""}`}
+          disabled={busy || (!q.on && !settings.config.keepSnapshots)}
+          onClick={() => (q.on ? void change({ on: false }, "Quick Rescans are off") : setAsking(true))}>
+          <span />
+        </button>
+      </div>
+      {asking && !q.on && (
+        <div className="confirm column">
+          <div>
+            <div className="form-label">Before you turn them on</div>
+            <div className="form-help">{q.warning}</div>
+          </div>
+          {windows && (
+            <>
+              <div className="form-row">
+                <div>
+                  <div className="form-label">Admin rights</div>
+                  <div className="form-help">{ADMIN_HELP[admin]}</div>
+                </div>
+                <AdminChoice value={admin} onChange={setAdmin} />
+              </div>
+              <div className="form-row">
+                <div>
+                  <label className="form-label" htmlFor="grow">Make the change log bigger</label>
+                  <div className="form-help">
+                    512 MB on each scanned drive, so it reaches back about a week instead of about half a day. Turning quick Rescans off puts
+                    the old size back.
+                  </div>
+                </div>
+                <button id="grow" type="button" role="switch" aria-checked={grow} className={`switch ${grow ? "on" : ""}`} onClick={() => setGrow(!grow)}>
+                  <span />
+                </button>
+              </div>
+            </>
+          )}
+          <div className="confirm-actions">
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={async () => {
+                if (await change({ on: true, admin, growJournal: windows && grow }, "Quick Rescans are on")) setAsking(false);
+              }}>
+              {busy ? "Waiting for the admin prompt..." : "Turn on"}
+            </button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {q.on && windows && (
+        <div className="form-row">
+          <div>
+            <div className="form-label">Admin rights</div>
+            <div className="form-help">
+              {ADMIN_HELP[q.admin]}
+              {q.enlarged.length > 0 && ` Change log made bigger on ${q.enlarged.map((v) => `${v}:`).join(", ")}.`}
+            </div>
+          </div>
+          <AdminChoice value={q.admin} disabled={busy}
+            onChange={(a) => a !== q.admin && void change({ on: true, admin: a }, a === "task" ? "Background task installed" : "The background task is removed")} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AdminChoice({ value, onChange, disabled }: { value: "prompt" | "task"; onChange: (v: "prompt" | "task") => void; disabled?: boolean }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label="Admin rights">
+      {(["prompt", "task"] as const).map((t) => (
+        <button key={t} type="button" role="radio" aria-checked={value === t} className={value === t ? "on" : ""} disabled={disabled}
+          onClick={() => onChange(t)}>
+          {t === "prompt" ? "Ask each time" : "Background task"}
+        </button>
+      ))}
     </div>
   );
 }

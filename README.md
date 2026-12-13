@@ -165,6 +165,20 @@ Each Scan becomes a Snapshot: gdu's JSON plus a SQLite index of every folder, th
 the Culprits found, so questions are answered in milliseconds. See
 [docs/architecture/snapshots.md](docs/architecture/snapshots.md).
 
+### Quick Rescans (Windows and macOS, off by default)
+
+With quick Rescans on, a Rescan reads the drive's change log (the NTFS journal on Windows, FSEvents on
+macOS) and updates only what changed since the last Scan, instead of walking every folder again. When
+the log no longer reaches back that far, it takes a full Scan. Turn them on in the Dashboard's
+Settings or with `disklens config set quickRescans true`. Linux always takes full Scans.
+
+Before you turn them on: on Windows, reading the change log needs admin rights. Windows asks at each
+quick Rescan, unless you install the background task. The change log lists the names of files changed
+anywhere on the drive. DiskLens reads it on your computer, keeps only the changes under the folders
+you scan, and sends nothing anywhere. If you connect an AI Agent, what it sends to its provider is
+between you and that provider. How it works:
+[docs/architecture/change-log.md](docs/architecture/change-log.md).
+
 If npm skipped that package (for example with `--omit=optional`), or you're on another platform, set
 `DISKLENS_GDU_PATH` to a gdu binary you installed yourself.
 

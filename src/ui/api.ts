@@ -3,6 +3,7 @@
 import type { ScansResult } from "../operations.ts";
 import type { ChildrenResult, CulpritsResult, GrowthResult, OverviewWithoutRoot } from "../queries.ts";
 import type { Config } from "../config.ts";
+import type { QuickRescanStatus } from "../changelog/setting.ts";
 
 export type { ChildrenResult, CulpritsResult, GrowthResult, OverviewWithoutRoot, ScansResult, Config };
 export type { TreeRow, Drive, CulpritItem, CulpritKindSummary, GrowthEntry } from "../queries.ts";
@@ -19,6 +20,9 @@ export interface Settings {
   config: Config;
   dataDir: string;
   savedSize: number;
+  quickRescans: QuickRescanStatus;
+  /** Set when turning quick Rescans on or off didn't fully work. */
+  error?: string;
 }
 
 export class ApiError extends Error {
@@ -60,6 +64,7 @@ export const api = {
   scans: () => get<ScansResult>("/api/scans"),
   settings: () => get<Settings>("/api/settings"),
   saveSettings: (changes: Partial<Config>) => post<Settings>("/api/settings", changes),
+  quickRescans: (change: { on: boolean; admin?: "prompt" | "task"; growJournal?: boolean }) => post<Settings>("/api/quick-rescans", change),
   deleteSaved: () => post<{ savedSize: number }>("/api/snapshots/delete-saved", {}),
   forget: (root: string) => post<{ root: string; forgotten: boolean; savedSize: number }>("/api/snapshots/forget", { root }),
   scan: (path: string) => post<ScansResult>("/api/scan", { path }),

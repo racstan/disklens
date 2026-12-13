@@ -4,6 +4,7 @@
 // range [id, last_id]: subtree questions are range scans.
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { CULPRIT_KINDS, type CulpritKind, type MatchItem, markerBit } from "../culprits/kinds.js";
+import type { ChangeLogPosition } from "../changelog/types.js";
 import type { GduEntry, GduJsonHandlers, GduMeta } from "./parse.js";
 
 export const SCHEMA_VERSION = 1;
@@ -87,8 +88,14 @@ export interface FinishInfo {
   startedAt: number;
   finishedAt: number;
   unreadable: string[];
+  /** When more folders were unreadable than `unreadable` lists (a quick Rescan carries the count over). */
+  unreadableCount?: number;
   ignoredFolders: string[];
   platform?: string;
+  /** Where the drive's change log stood when the Scan started, for the next quick Rescan. */
+  changeLog?: ChangeLogPosition;
+  /** Set for a quick Rescan: how many paths it read or walked again. */
+  quick?: { changes: number; walked: number };
 }
 
 export interface BuildSummary {
@@ -214,7 +221,7 @@ export class SnapshotBuilder implements GduJsonHandlers {
       gduVersion: this.gduVersion,
       indexMinFileSize: this.options.indexMinFileSize,
       ignoredFolders: JSON.stringify(info.ignoredFolders),
-      unreadableCount: info.unreadable.length,
+      unreadableCount: Math.max(info.unreadableCount ?? 0, info.unreadable.length),
       unreadableSample: JSON.stringify(info.unreadable.slice(0, 50)),
       platform: this.options.platform ?? process.platform,
       cloud: root.cloud,
@@ -225,6 +232,8 @@ export class SnapshotBuilder implements GduJsonHandlers {
       dsize: summary.dsize,
       asize: summary.asize,
     };
+    if (info.changeLog) meta.changeLog = JSON.stringify(info.changeLog);
+    if (info.quick) meta.quick = JSON.stringify(info.quick);
     const insert = this.db.prepare("INSERT INTO meta VALUES (?, ?)");
     for (const [key, value] of Object.entries(meta)) insert.run(key, String(value));
     this.db.exec("COMMIT");

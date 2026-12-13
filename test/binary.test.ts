@@ -64,7 +64,8 @@ describe("platforms", () => {
       optionalDependencies: Record<string, string>;
     };
     const expected = Object.fromEntries(PLATFORMS.map((p) => [platformPackageName(p), pkg.version]));
-    expect(pkg.optionalDependencies).toEqual(expected);
+    const gduPackages = Object.fromEntries(Object.entries(pkg.optionalDependencies).filter(([name]) => name.startsWith("@disklens/")));
+    expect(gduPackages).toEqual(expected);
   });
 });
 

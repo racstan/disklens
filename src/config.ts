@@ -16,6 +16,10 @@ export interface Config {
   staleAgeDays: number;
   /** Folders gdu skips, as absolute paths. */
   ignoredFolders: string[];
+  /** Rescans read the drive's change log and update only what changed (Windows, macOS; docs/adr/0005). */
+  quickRescans: boolean;
+  /** Windows: how quick Rescans get admin rights: a UAC prompt each time, or the scheduled task. */
+  quickRescansAdmin: "prompt" | "task";
 }
 
 export const DEFAULT_CONFIG: Readonly<Config> = Object.freeze({
@@ -24,6 +28,8 @@ export const DEFAULT_CONFIG: Readonly<Config> = Object.freeze({
   indexMinFileSize: 1024 * 1024,
   staleAgeDays: 90,
   ignoredFolders: [],
+  quickRescans: false,
+  quickRescansAdmin: "prompt",
 });
 
 /** Set this to use another data folder (tests, portable installs). */
@@ -73,6 +79,14 @@ export function normalizeConfig(input: unknown): Config {
       throw new ConfigError("ignoredFolders must be a list of folder paths.");
     }
     config.ignoredFolders = [...(raw.ignoredFolders as string[])];
+  }
+  if (raw.quickRescans !== undefined) {
+    if (typeof raw.quickRescans !== "boolean") throw new ConfigError("quickRescans must be true or false.");
+    config.quickRescans = raw.quickRescans;
+  }
+  if (raw.quickRescansAdmin !== undefined) {
+    if (raw.quickRescansAdmin !== "prompt" && raw.quickRescansAdmin !== "task") throw new ConfigError('quickRescansAdmin must be "prompt" or "task".');
+    config.quickRescansAdmin = raw.quickRescansAdmin;
   }
   return config;
 }

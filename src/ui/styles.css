@@ -1133,6 +1133,19 @@ button.th:hover {
   flex-wrap: wrap;
 }
 
+/* A confirm that explains before something is turned on: stacked, in the warning colour, not danger. */
+.confirm.column {
+  flex-direction: column;
+  align-items: stretch;
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* ---- notices, progress, toasts ---- */
 
 .notice {
