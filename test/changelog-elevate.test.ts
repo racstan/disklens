@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readWithTask, readWithUac, setUp, taskInstalled, taskName, taskXml } from "../src/changelog/elevate.ts";
 import { journalPosition, journalSize } from "../src/changelog/windows.ts";
@@ -79,6 +79,21 @@ describe.runIf(process.platform === "win32")("the scheduled task", () => {
 // GitHub's Windows runners are elevated with no UAC prompt, so the whole round trip runs there.
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workerPath = join(repo, "dist", "changelog", "worker.js");
+describe.runIf(process.platform === "win32")("the reader's own copy", () => {
+  beforeAll(() => {
+    execSync("npx tsc -p tsconfig.build.json", { cwd: repo, stdio: "inherit" });
+  }, 120_000);
+
+  it("loads koffi and its native module from the copied folder alone", async () => {
+    const folder = tempDir();
+    const { copyReader } = (await import(pathToFileURL(workerPath).href)) as typeof import("../src/changelog/worker.ts");
+    const { workerPath: copied } = copyReader(folder, { node: false });
+    const probe = `import("koffi").then((m) => console.log(typeof m.default.load))`;
+    const out = execSync(`node --input-type=module -e "${probe.replace(/"/g, '\\"')}"`, { cwd: dirname(copied), encoding: "utf8" });
+    expect(out.trim()).toBe("function");
+  }, 30_000);
+});
+
 describe.runIf(process.platform === "win32" && process.env.GITHUB_ACTIONS)("elevated reads, for real", () => {
   beforeAll(() => {
     execSync("npx tsc -p tsconfig.build.json", { cwd: repo, stdio: "inherit" });

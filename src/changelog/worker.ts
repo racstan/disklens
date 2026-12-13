@@ -140,24 +140,33 @@ export function installFolder(name: string, base: string): string {
 }
 
 /**
- * Copies what the task runs into a fresh folder under Program Files, which only admins can change:
- * Node itself, this worker and its reader, and koffi. Returns the copies' paths.
+ * Copies what the task runs into `folder`: this worker and its reader, koffi with its native module,
+ * and Node itself (unless `node` is false). Returns the copies' paths.
  */
-export function installReader(name: string): { nodePath: string; workerPath: string; folder: string } {
-  const folder = installFolder(name, programFiles());
-  // Start from nothing, so no file in it was put there by anyone but this elevated process.
-  rmSync(folder, { recursive: true, force: true });
+export function copyReader(folder: string, options: { node?: boolean } = {}): { nodePath: string; workerPath: string } {
   const here = dirname(fileURLToPath(import.meta.url)); // dist/changelog
   mkdirSync(join(folder, "changelog"), { recursive: true });
   for (const f of ["worker.js", "windows.js", "types.js"]) copyFileSync(join(here, f), join(folder, "changelog", f));
   copyFileSync(join(here, "..", "roots.js"), join(folder, "roots.js"));
   writeFileSync(join(folder, "package.json"), `${JSON.stringify({ type: "module", private: true })}\n`);
   // koffi's exports don't include its package.json; its main file sits in the package's root folder.
-  const koffi = dirname(createRequire(import.meta.url).resolve("koffi"));
-  cpSync(koffi, join(folder, "node_modules", "koffi"), { recursive: true });
+  const koffiMain = createRequire(import.meta.url).resolve("koffi");
+  cpSync(dirname(koffiMain), join(folder, "node_modules", "koffi"), { recursive: true });
+  // Its native module is a separate package for each platform, found from koffi's own folder.
+  const native = `@koromix/koffi-${process.platform}-${process.arch}`;
+  const nativeDir = dirname(createRequire(koffiMain).resolve(`${native}/package.json`));
+  cpSync(nativeDir, join(folder, "node_modules", ...native.split("/")), { recursive: true });
   const nodePath = join(folder, "node.exe");
-  copyFileSync(process.execPath, nodePath);
-  return { nodePath, workerPath: join(folder, "changelog", "worker.js"), folder };
+  if (options.node !== false) copyFileSync(process.execPath, nodePath);
+  return { nodePath, workerPath: join(folder, "changelog", "worker.js") };
+}
+
+/** Copies the reader into a fresh folder under Program Files, which only admins can change. */
+export function installReader(name: string): { nodePath: string; workerPath: string; folder: string } {
+  const folder = installFolder(name, programFiles());
+  // Start from nothing, so no file in it was put there by anyone but this elevated process.
+  rmSync(folder, { recursive: true, force: true });
+  return { ...copyReader(folder), folder };
 }
 
 async function handle(request: WorkerRequest): Promise<ChangeLogRead | SetupResult> {
