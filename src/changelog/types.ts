@@ -31,6 +31,8 @@ export interface ChangedPath {
   renamed: boolean;
   /** Its contents or anything else that can change its size changed. */
   contentChanged: boolean;
+  /** The log lost track of what happened inside this folder: walk it again. */
+  rescan?: boolean;
 }
 
 export type ChangeLogRead =
