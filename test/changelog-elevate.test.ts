@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readWithTask, readWithUac, setUp, taskInstalled, taskName, taskXml } from "../src/changelog/elevate.ts";
 import { journalPosition, journalSize } from "../src/changelog/windows.ts";
-import { parseRequest } from "../src/changelog/worker.ts";
+import { installFolder, parseRequest } from "../src/changelog/worker.ts";
 import { tempDir } from "./helpers.ts";
 
 const at = { kind: "usn", volume: "C", journalId: "1db7e9bd706e54e", usn: "123" };
@@ -40,8 +40,26 @@ describe("worker requests", () => {
       { op: "setup", id: "x", journals: { volume: "C", maxBytes: 1, deltaBytes: 1 } },
       { op: "setup", id: "x", task: { name: "\\Microsoft\\Windows\\Defrag", remove: true } },
       { op: "delete", id: "x" },
+      // The task's definition is built by the worker, never taken from the request.
+      { op: "setup", id: "x", task: { name: "\\DiskLens\\Change log reader (ana)", xml: "<Task/>" } },
+      { op: "setup", id: "x", task: { name: "\\DiskLens\\Change log reader (ana)", install: true, dataDir: "C:\\d\" --x", user: "ana" } },
+      { op: "setup", id: "x", task: { name: "\\DiskLens\\Change log reader (ana)", install: true, dataDir: "relative", user: "ana" } },
+      { op: "setup", id: "x", task: { name: "\\DiskLens\\Change log reader (ana)", install: true, dataDir: "C:\\d", user: "<ana>" } },
     ];
     for (const b of bad) expect(() => parseRequest(JSON.stringify(b)), JSON.stringify(b)).toThrow();
+  });
+});
+
+describe("installing the scheduled task", () => {
+  it("takes only the data folder and the user from the request", () => {
+    const task = { name: "\\DiskLens\\Change log reader (ana)", install: true, dataDir: "C:\\Users\\ana\\AppData\\Local\\disklens", user: "PC\\ana" };
+    expect(parseRequest(JSON.stringify({ op: "setup", id: "c", task }))).toEqual({ op: "setup", id: "c", task });
+  });
+
+  it("puts each task's copy of the reader in its own folder under Program Files", () => {
+    expect(installFolder("\\DiskLens\\Change log reader (ana)", "C:\\Program Files")).toBe(
+      join("C:\\Program Files", "DiskLens", "Change_log_reader_ana_"),
+    );
   });
 });
 
@@ -92,8 +110,13 @@ describe.runIf(process.platform === "win32" && process.env.GITHUB_ACTIONS)("elev
     const dataDir = tempDir();
     const name = "\\DiskLens\\Change log reader (ci test)";
     expect(await setUp({ task: "install" }, { dataDir, workerPath, name })).toEqual({ ok: true });
+    // The task runs only the copies in Program Files, which only admins can change.
+    const folder = installFolder(name, process.env.ProgramFiles ?? "C:\\Program Files");
     try {
       expect(await taskInstalled(name)).toBe(true);
+      expect(existsSync(join(folder, "node.exe"))).toBe(true);
+      expect(existsSync(join(folder, "changelog", "worker.js"))).toBe(true);
+      expect(existsSync(join(folder, "node_modules", "koffi", "package.json"))).toBe(true);
       const { base, since } = await changedFolder();
       const read = await readWithTask(base, since, { dataDir, name, timeoutMs: 60_000 });
       expect(read).toMatchObject({ ok: true });
@@ -102,6 +125,7 @@ describe.runIf(process.platform === "win32" && process.env.GITHUB_ACTIONS)("elev
       expect(await setUp({ task: "remove" }, { dataDir, workerPath, name })).toEqual({ ok: true });
     }
     expect(await taskInstalled(name)).toBe(false);
+    expect(existsSync(folder)).toBe(false);
     expect(existsSync(join(dataDir, "changelog", "task"))).toBe(true);
   }, 120_000);
 });

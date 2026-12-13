@@ -10,7 +10,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ChangeLogPosition, ChangeLogRead } from "./types.js";
-import type { SetupRequest, SetupResult, WorkerRequest } from "./worker.js";
+import { type SetupRequest, type SetupResult, taskFolder, type WorkerRequest } from "./worker.js";
+
+export { taskFolder, taskXml } from "./worker.js";
 
 const run = promisify(execFile);
 
@@ -30,11 +32,6 @@ export interface ElevateOptions {
 /** The scheduled task's name, one per Windows user. */
 export function taskName(user = userInfo().username): string {
   return `\\DiskLens\\Change log reader (${user.replace(/[^\w .-]/g, "_")})`;
-}
-
-/** The folder the scheduled task takes requests from. */
-export function taskFolder(dataDir: string): string {
-  return join(dataDir, "changelog", "task");
 }
 
 /** Quotes for a single-quoted PowerShell string. */
@@ -114,40 +111,9 @@ export async function readWithTask(
   return { ok: false, reason: "needs-admin", detail: "the scheduled task didn't answer" };
 }
 
-/** The scheduled task: the worker on demand, elevated, as this user, only while they're signed in. */
-export function taskXml(options: ElevateOptions & { user?: string }): string {
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const user = options.user ?? `${process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\` : ""}${userInfo().username}`;
-  const args = `"${options.workerPath ?? defaultWorkerPath()}" --task "${taskFolder(options.dataDir)}"`;
-  return `<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo>
-    <Description>DiskLens: reads the drive's change log when DiskLens asks, for quick Rescans. Installed from DiskLens's settings; turning quick Rescans off removes it.</Description>
-  </RegistrationInfo>
-  <Principals>
-    <Principal id="Author">
-      <UserId>${esc(user)}</UserId>
-      <LogonType>InteractiveToken</LogonType>
-      <RunLevel>HighestAvailable</RunLevel>
-    </Principal>
-  </Principals>
-  <Settings>
-    <MultipleInstancesPolicy>Queue</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowStartOnDemand>true</AllowStartOnDemand>
-    <ExecutionTimeLimit>PT10M</ExecutionTimeLimit>
-    <Hidden>true</Hidden>
-    <Enabled>true</Enabled>
-  </Settings>
-  <Actions Context="Author">
-    <Exec>
-      <Command>${esc(options.nodePath ?? process.execPath)}</Command>
-      <Arguments>${esc(args)}</Arguments>
-    </Exec>
-  </Actions>
-</Task>
-`;
+/** This Windows user, as the scheduled task names them. */
+function currentUser(): string {
+  return `${process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\` : ""}${userInfo().username}`;
 }
 
 export interface SetupChange {
@@ -162,7 +128,8 @@ export async function setUp(change: SetupChange, options: ElevateOptions & { nam
   const request: SetupRequest = { op: "setup", id: randomUUID() };
   if (change.journals?.length) request.journals = change.journals;
   const name = options.name ?? taskName();
-  if (change.task === "install") request.task = { name, xml: taskXml(options) };
+  // The worker copies the reader into Program Files and builds the task itself (docs/adr/0005).
+  if (change.task === "install") request.task = { name, install: true, dataDir: options.dataDir, user: currentUser() };
   if (change.task === "remove") request.task = { name, remove: true };
   const result = (await runElevated(request, options)) as { ok: boolean; error?: string; detail?: string } | null;
   if (result === null) return { ok: false, error: "the admin prompt was declined" };

@@ -7,9 +7,16 @@
 //   node worker.js --task <folder>                the scheduled task: every read request in <folder>
 //
 // The scheduled task only reads the change log: set-up requests need a UAC prompt each time.
+//
+// The task runs with no prompt, so everything it runs must be something only an admin can change.
+// Installing it copies Node, this worker, its reader and koffi into Program Files and points the task
+// there; the task's definition is built here, from the request's checked fields, not taken from a file
+// the User could change.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ChangeLogPosition, ChangeLogRead } from "./types.js";
 import { readChangesSince } from "./windows.js";
 
@@ -25,8 +32,11 @@ export interface SetupRequest {
   id: string;
   /** Sets the change log's size on drives (`fsutil usn createjournal`). */
   journals?: { volume: string; maxBytes: number; deltaBytes: number }[];
-  /** Installs the scheduled task from this XML, or removes it. */
-  task?: { name: string; xml: string } | { name: string; remove: true };
+  /**
+   * Installs the scheduled task for this Windows user, taking requests from that DiskLens data folder,
+   * or removes it.
+   */
+  task?: { name: string; install: true; dataDir: string; user: string } | { name: string; remove: true };
 }
 
 export type WorkerRequest = ReadRequest | SetupRequest;
@@ -62,12 +72,91 @@ export function parseRequest(text: string): WorkerRequest {
     if (t) {
       if (typeof t.name !== "string" || !/^\\DiskLens\\[\w .()-]+$/.test(t.name)) throw new Error("bad task name");
       if (t.remove === true) out.task = { name: t.name, remove: true };
-      else if (typeof t.xml === "string") out.task = { name: t.name, xml: t.xml };
-      else throw new Error("bad task");
+      else if (t.install === true) {
+        if (typeof t.dataDir !== "string" || !/^[A-Za-z]:\\[^"<>|?*\x00-\x1f]*$/.test(t.dataDir)) throw new Error("bad data folder");
+        if (typeof t.user !== "string" || !/^[\w .-]+(\\[\w .$-]+)?$/.test(t.user)) throw new Error("bad user");
+        out.task = { name: t.name, install: true, dataDir: t.dataDir, user: t.user };
+      } else throw new Error("bad task");
     }
     return out;
   }
   throw new Error("unknown request");
+}
+
+/** The folder the scheduled task's request files go in. */
+export function taskFolder(dataDir: string): string {
+  return join(dataDir, "changelog", "task");
+}
+
+/** The scheduled task: the worker on demand, elevated, as this user, only while they're signed in. */
+export function taskXml(options: { dataDir: string; user: string; nodePath: string; workerPath: string }): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const args = `"${options.workerPath}" --task "${taskFolder(options.dataDir)}"`;
+  return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>DiskLens: reads the drive's change log when DiskLens asks, for quick Rescans. Installed from DiskLens's settings; turning quick Rescans off removes it.</Description>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="Author">
+      <UserId>${esc(options.user)}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>Queue</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <ExecutionTimeLimit>PT10M</ExecutionTimeLimit>
+    <Hidden>true</Hidden>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>${esc(options.nodePath)}</Command>
+      <Arguments>${esc(args)}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+`;
+}
+
+/** Program Files as the machine records it (not from environment variables, which the User sets). */
+function programFiles(): string {
+  const out = execFileSync("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion", "/v", "ProgramFilesDir"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  const m = /ProgramFilesDir\s+REG_(?:EXPAND_)?SZ\s+(.+)/.exec(out);
+  if (!m) throw new Error("couldn't find Program Files");
+  return m[1]!.trim();
+}
+
+/** Where a task's own copy of the reader lives: one folder per task, under Program Files. */
+export function installFolder(name: string, base: string): string {
+  return join(base, "DiskLens", name.replace(/^\\DiskLens\\/, "").replace(/[^\w.-]+/g, "_"));
+}
+
+/**
+ * Copies what the task runs into a fresh folder under Program Files, which only admins can change:
+ * Node itself, this worker and its reader, and koffi. Returns the copies' paths.
+ */
+export function installReader(name: string): { nodePath: string; workerPath: string; folder: string } {
+  const folder = installFolder(name, programFiles());
+  // Start from nothing, so no file in it was put there by anyone but this elevated process.
+  rmSync(folder, { recursive: true, force: true });
+  const here = dirname(fileURLToPath(import.meta.url)); // dist/changelog
+  mkdirSync(join(folder, "changelog"), { recursive: true });
+  for (const f of ["worker.js", "windows.js", "types.js"]) copyFileSync(join(here, f), join(folder, "changelog", f));
+  copyFileSync(join(here, "..", "roots.js"), join(folder, "roots.js"));
+  writeFileSync(join(folder, "package.json"), `${JSON.stringify({ type: "module", private: true })}\n`);
+  const koffi = dirname(createRequire(import.meta.url).resolve("koffi/package.json"));
+  cpSync(koffi, join(folder, "node_modules", "koffi"), { recursive: true });
+  const nodePath = join(folder, "node.exe");
+  copyFileSync(process.execPath, nodePath);
+  return { nodePath, workerPath: join(folder, "changelog", "worker.js"), folder };
 }
 
 async function handle(request: WorkerRequest): Promise<ChangeLogRead | SetupResult> {
@@ -77,13 +166,23 @@ async function handle(request: WorkerRequest): Promise<ChangeLogRead | SetupResu
       execFileSync("fsutil", ["usn", "createjournal", `m=${maxBytes}`, `a=${deltaBytes}`, `${volume}:`], { stdio: "pipe", windowsHide: true });
     }
     if (request.task && "remove" in request.task) {
-      execFileSync("schtasks", ["/Delete", "/TN", request.task.name, "/F"], { stdio: "pipe", windowsHide: true });
+      try {
+        execFileSync("schtasks", ["/Delete", "/TN", request.task.name, "/F"], { stdio: "pipe", windowsHide: true });
+      } finally {
+        rmSync(installFolder(request.task.name, programFiles()), { recursive: true, force: true });
+      }
     } else if (request.task) {
-      const xmlFile = join(process.env.TEMP ?? ".", `disklens-task-${request.id}.xml`);
-      // Task Scheduler reads task XML as UTF-16 with a byte order mark.
-      writeFileSync(xmlFile, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(request.task.xml, "utf16le")]));
+      const { nodePath, workerPath, folder } = installReader(request.task.name);
+      const xml = taskXml({ dataDir: request.task.dataDir, user: request.task.user, nodePath, workerPath });
+      // Task Scheduler reads task XML as UTF-16 with a byte order mark. It goes in the reader's own
+      // folder, which only admins can change, until the task is made from it.
+      const xmlFile = join(folder, "task.xml");
+      writeFileSync(xmlFile, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, "utf16le")]));
       try {
         execFileSync("schtasks", ["/Create", "/TN", request.task.name, "/XML", xmlFile, "/F"], { stdio: "pipe", windowsHide: true });
+      } catch (error) {
+        rmSync(folder, { recursive: true, force: true });
+        throw error;
       } finally {
         rmSync(xmlFile, { force: true });
       }
