@@ -44,6 +44,14 @@ _Avoid_: category, rule, pattern
 Said of a Culprit whose surrounding project has had no changes, outside the Culprit itself, for longer than the stale age (90 days by default). Stale Culprits are the ones most likely safe to remove.
 _Avoid_: old, unused, abandoned
 
+**Change log**
+The record a file system keeps of which files changed: the NTFS USN journal on Windows, FSEvents on macOS. It lists changed file names across the whole drive, not their sizes.
+_Avoid_: journal (except for NTFS itself), event log, history
+
+**Quick Rescan**
+A Scan that updates the Root's latest Snapshot with only what the change log lists since it, instead of walking every folder again. It falls back to a full Scan when the change log no longer reaches back that far. Off unless the User turns it on.
+_Avoid_: incremental scan, delta scan, fast scan
+
 **Growth**
 The change in Disk usage under a Root between its latest Snapshot and the one before it.
 _Avoid_: diff, delta, change
