@@ -1,6 +1,6 @@
 {
   "name": "disklens",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Explains where your disk space went, for people and AI agents: a CLI, an MCP server and a local dashboard, built on gdu. Read-only: it never deletes anything.",
   "author": "Rachit Asthana",
   "repository": {
@@ -56,12 +56,12 @@
     "agent"
   ],
   "optionalDependencies": {
-    "@disklens/gdu-darwin-arm64": "0.0.1",
-    "@disklens/gdu-darwin-x64": "0.0.1",
-    "@disklens/gdu-linux-arm64": "0.0.1",
-    "@disklens/gdu-linux-x64": "0.0.1",
-    "@disklens/gdu-win32-arm64": "0.0.1",
-    "@disklens/gdu-win32-x64": "0.0.1",
+    "@disklens/gdu-darwin-arm64": "0.0.2",
+    "@disklens/gdu-darwin-x64": "0.0.2",
+    "@disklens/gdu-linux-arm64": "0.0.2",
+    "@disklens/gdu-linux-x64": "0.0.2",
+    "@disklens/gdu-win32-arm64": "0.0.2",
+    "@disklens/gdu-win32-x64": "0.0.2",
     "koffi": "^3.5.0"
   },
   "devDependencies": {
