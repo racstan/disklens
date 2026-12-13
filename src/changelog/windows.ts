@@ -194,6 +194,9 @@ export interface JournalInfo {
   journalId: string;
   firstUsn: bigint;
   nextUsn: bigint;
+  /** The journal's size limit and how much it grows or shrinks by, in bytes. */
+  maxBytes: number;
+  deltaBytes: number;
 }
 
 /** Whether reading from `saved` still works with the journal as it is now. */
@@ -318,6 +321,8 @@ function queryJournal(k: Kernel32, h: Handle): JournalInfo {
     journalId: out.readBigUInt64LE(0).toString(16),
     firstUsn: out.readBigUInt64LE(8),
     nextUsn: out.readBigUInt64LE(16),
+    maxBytes: Number(out.readBigUInt64LE(40)),
+    deltaBytes: Number(out.readBigUInt64LE(48)),
   };
 }
 
@@ -352,6 +357,13 @@ export async function journalPosition(root: string): Promise<ChangeLogPosition |
   const j = await journalOf(root);
   if ("error" in j) return null;
   return { kind: "usn", volume: j.volume, journalId: j.journal.journalId, usn: j.journal.nextUsn.toString() };
+}
+
+/** The size of the change log of the drive `root` is on, without admin. Null when there's none. */
+export async function journalSize(root: string): Promise<{ volume: string; maxBytes: number; deltaBytes: number } | null> {
+  const j = await journalOf(root);
+  if ("error" in j) return null;
+  return { volume: j.volume, maxBytes: j.journal.maxBytes, deltaBytes: j.journal.deltaBytes };
 }
 
 /**

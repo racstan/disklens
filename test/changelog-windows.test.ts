@@ -155,7 +155,7 @@ describe("respell", () => {
 });
 
 describe("checkPosition", () => {
-  const journal = { journalId: "abc", firstUsn: 1000n, nextUsn: 5000n };
+  const journal = { journalId: "abc", firstUsn: 1000n, nextUsn: 5000n, maxBytes: 0, deltaBytes: 0 };
   const at = (usn: string, journalId = "abc", volume = "C") => ({ kind: "usn" as const, volume, journalId, usn });
   it("says ok, reset or wrapped", () => {
     expect(checkPosition(at("1000"), "C", journal)).toBe("ok");
