@@ -269,8 +269,8 @@ function QuickRescansPanel({ settings, onSettings, onChanged }: { settings: Sett
                 <div>
                   <label className="form-label" htmlFor="grow">Make the change log bigger</label>
                   <div className="form-help">
-                    512 MB on each scanned drive, so it reaches back about a week instead of about half a day. Turning quick Rescans off puts
-                    the old size back.
+                    512 MB on each scanned drive, so it reaches back about a week instead of about half a day. It stays that size if you turn
+                    quick Rescans off: Windows can't shrink a change log without wiping it.
                   </div>
                 </div>
                 <button id="grow" type="button" role="switch" aria-checked={grow} className={`switch ${grow ? "on" : ""}`} onClick={() => setGrow(!grow)}>

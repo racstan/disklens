@@ -170,7 +170,9 @@ the Culprits found, so questions are answered in milliseconds. See
 With quick Rescans on, a Rescan reads the drive's change log (the NTFS journal on Windows, FSEvents on
 macOS) and updates only what changed since the last Scan, instead of walking every folder again. When
 the log no longer reaches back that far, it takes a full Scan. Turn them on in the Dashboard's
-Settings or with `disklens config set quickRescans true`. Linux always takes full Scans.
+Settings or with `disklens config set quickRescans true`. Linux always takes full Scans. On Windows,
+turning them on can make the drive's change log 512 MB so it reaches back about a week; it stays that
+size if you turn them off, because Windows can't shrink a change log without wiping it.
 
 Before you turn them on: on Windows, reading the change log needs admin rights. Windows asks at each
 quick Rescan, unless you install the background task. The change log lists the names of files changed
