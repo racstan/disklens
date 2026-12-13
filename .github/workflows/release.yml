@@ -34,9 +34,11 @@ jobs:
       - name: Check the versions agree
         run: |
           version=$(node -p "require('./package.json').version")
-          bad=$(node -p "Object.entries(require('./package.json').optionalDependencies).filter(([, v]) => v !== '$version').map(([n]) => n).join(' ')")
-          if [ -n "$bad" ]; then
-            echo "::error::optionalDependencies not at $version: $bad"; exit 1
+          # Only the six gdu packages are released with disklens; other optional dependencies (koffi) keep their own versions.
+          bad=$(node -p "Object.entries(require('./package.json').optionalDependencies).filter(([n, v]) => n.startsWith('@disklens/gdu-') && v !== '$version').map(([n]) => n).join(' ')")
+          count=$(node -p "Object.keys(require('./package.json').optionalDependencies).filter((n) => n.startsWith('@disklens/gdu-')).length")
+          if [ -n "$bad" ] || [ "$count" != "6" ]; then
+            echo "::error::The six @disklens/gdu-* optionalDependencies must be at $version (found $count; off: $bad)"; exit 1
           fi
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"; exit 1
