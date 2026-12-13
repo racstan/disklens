@@ -18,14 +18,14 @@ describe("worker requests", () => {
       JSON.stringify({
         op: "setup",
         id: "b",
-        journal: { volume: "C", maxBytes: 536870912, deltaBytes: 67108864 },
+        journals: [{ volume: "C", maxBytes: 536870912, deltaBytes: 67108864 }],
         task: { name: "\\DiskLens\\Change log reader (ana)", remove: true },
       }),
     );
     expect(setup).toEqual({
       op: "setup",
       id: "b",
-      journal: { volume: "C", maxBytes: 536870912, deltaBytes: 67108864 },
+      journals: [{ volume: "C", maxBytes: 536870912, deltaBytes: 67108864 }],
       task: { name: "\\DiskLens\\Change log reader (ana)", remove: true },
     });
   });
@@ -35,8 +35,9 @@ describe("worker requests", () => {
       { op: "read", id: "x", root: "\\\\server\\share", since: at },
       { op: "read", id: "x", root: "C:\\Code", since: { ...at, usn: "1; rm" } },
       { op: "read", id: "../x", root: "C:\\Code", since: at },
-      { op: "setup", id: "x", journal: { volume: "C:", maxBytes: 1, deltaBytes: 1 } },
-      { op: "setup", id: "x", journal: { volume: "C", maxBytes: -1, deltaBytes: 1 } },
+      { op: "setup", id: "x", journals: [{ volume: "C:", maxBytes: 1, deltaBytes: 1 }] },
+      { op: "setup", id: "x", journals: [{ volume: "C", maxBytes: -1, deltaBytes: 1 }] },
+      { op: "setup", id: "x", journals: { volume: "C", maxBytes: 1, deltaBytes: 1 } },
       { op: "setup", id: "x", task: { name: "\\Microsoft\\Windows\\Defrag", remove: true } },
       { op: "delete", id: "x" },
     ];
@@ -44,7 +45,7 @@ describe("worker requests", () => {
   });
 });
 
-describe("the scheduled task", () => {
+describe.runIf(process.platform === "win32")("the scheduled task", () => {
   it("has one name per user and runs the worker on demand, elevated, as that user", () => {
     expect(taskName("ana")).toBe("\\DiskLens\\Change log reader (ana)");
     expect(taskName("a/b<c>")).toBe("\\DiskLens\\Change log reader (a_b_c_)");
@@ -84,7 +85,7 @@ describe.runIf(process.platform === "win32" && process.env.GITHUB_ACTIONS)("elev
     const size = (await journalSize(tmpdir()))!;
     expect(size.maxBytes).toBeGreaterThan(0);
     // The size it already has: the call is made for real without changing the runner.
-    expect(await setUp({ journal: size }, { dataDir: tempDir(), workerPath })).toEqual({ ok: true });
+    expect(await setUp({ journals: [size] }, { dataDir: tempDir(), workerPath })).toEqual({ ok: true });
   });
 
   it("installs the scheduled task, reads through it with no prompt, and removes it", async () => {

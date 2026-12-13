@@ -2,7 +2,8 @@
 // result exactly, otherwise it is rendered as text. Scan progress goes to stderr. Read-only throughout.
 import { delimiter } from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import { type Config, ConfigError, DEFAULT_CONFIG, configPath, saveConfig } from "../config.js";
+import { disableQuickRescans, enableQuickRescans, quickRescanWarning } from "../changelog/setting.js";
+import { type Config, ConfigError, DEFAULT_CONFIG, configPath, normalizeConfig, saveConfig } from "../config.js";
 import { DiskLens, type ScansResult } from "../operations.js";
 import type { ScanProgress } from "../scan.js";
 import { count } from "./format.js";
@@ -21,7 +22,8 @@ Usage: disklens <command> [options]
   growth <root>            what grew since the previous Snapshot           [--limit n]
   forget <root>            delete DiskLens's saved Snapshots of a Root     [--all for every Root]
   config get [key]         show the settings
-  config set <key> <value> change a setting (keepSnapshots, sizeType, indexMinFileSize, staleAgeDays, ignoredFolders)
+  config set <key> <value> change a setting (keepSnapshots, sizeType, indexMinFileSize, staleAgeDays, ignoredFolders,
+                           quickRescans, quickRescansAdmin)                [--grow-journal]
   ui                       open the Dashboard in the browser                [--port n] [--no-open]
   mcp                      run the MCP server on stdio (what an AI tool starts)
   --version, --help
@@ -112,7 +114,7 @@ function configValue(key: keyof Config, raw: string): unknown {
     if (raw.trim().startsWith("[")) return JSON.parse(raw);
     return raw === "" ? [] : raw.split(delimiter).filter(Boolean);
   }
-  if (key === "sizeType") return raw;
+  if (key === "sizeType" || key === "quickRescansAdmin") return raw;
   if (raw === "true" || raw === "false") return raw === "true";
   const n = Number(raw);
   return raw.trim() !== "" && !Number.isNaN(n) ? n : raw;
@@ -202,7 +204,7 @@ export async function runCommand(argv: string[], io: Io = processIo, lens = new 
 
       case "config": {
         const [action, ...args] = rest;
-        const { values, positionals } = parse(args, {});
+        const { values, positionals } = parse(args, { "grow-journal": { type: "boolean" } });
         if (action === "get") {
           const config = lens.config();
           const key = positionals[0] as keyof Config | undefined;
@@ -219,7 +221,28 @@ export async function runCommand(argv: string[], io: Io = processIo, lens = new 
           const [key, value] = positionals as [keyof Config | undefined, string | undefined];
           if (!key || value === undefined || positionals.length > 2) throw new UsageError("Usage: disklens config set <key> <value>");
           if (!CONFIG_KEYS.includes(key)) throw new UsageError(`Unknown setting "${key}". Settings: ${CONFIG_KEYS.join(", ")}.`);
-          const config = saveConfig({ [key]: configValue(key, value) } as Partial<Config>, lens.dataDir);
+          const parsed = configValue(key, value);
+          normalizeConfig({ [key]: parsed }); // a bad value fails here, before any admin prompt
+          const current = lens.config();
+          if (key === "quickRescans" || (key === "quickRescansAdmin" && current.quickRescans)) {
+            // These can change the drives (the change log's size, the scheduled task) behind a UAC prompt.
+            const ctx = { dataDir: lens.dataDir, config: current };
+            const turningOn = key === "quickRescans" ? parsed === true : true;
+            if (turningOn && !current.quickRescans && !values.json) io.err(`${quickRescanWarning()}\n`);
+            const result = turningOn
+              ? await enableQuickRescans(
+                  {
+                    ...(key === "quickRescansAdmin" && { admin: parsed as Config["quickRescansAdmin"] }),
+                    ...(values["grow-journal"] && { enlargeFor: lens.store.all().map((s) => s.meta.root) }),
+                  },
+                  ctx,
+                )
+              : await disableQuickRescans(ctx);
+            if (values.json) io.out(JSON.stringify({ [key]: result.config[key], ...(!result.ok && { error: result.error }) }, null, 2));
+            else io.out(`${key} = ${JSON.stringify(result.config[key])}${result.ok ? "" : `\n${result.error}`}`);
+            return result.ok ? 0 : 1;
+          }
+          const config = saveConfig({ [key]: parsed } as Partial<Config>, lens.dataDir);
           if (values.json) io.out(JSON.stringify({ [key]: config[key] }, null, 2));
           else io.out(`${key} = ${JSON.stringify(config[key])}`);
           return 0;

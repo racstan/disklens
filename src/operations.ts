@@ -26,6 +26,8 @@ import {
   type QueryContext,
   type SnapshotAge,
 } from "./queries.js";
+import { elevatedReader } from "./changelog/elevate.js";
+import { changeLogSupported } from "./changelog/index.js";
 import { driveForRoot } from "./drives.js";
 import { normalizeRoot } from "./roots.js";
 import { RootNotFoundError, type ScanProgress, type ScanResult, scan } from "./scan.js";
@@ -51,6 +53,8 @@ export interface ScanJob {
   error?: string;
   /** Another program (the CLI, the Dashboard) runs this Scan; its progress isn't visible from here. */
   otherProcess?: number;
+  /** Done, with quick Rescans on: whether it was one, or why it was a full Scan. */
+  quick?: ScanResult["quick"];
   /** The Root's newest Snapshot: the new one when done, else the one answers come from meanwhile. */
   snapshot?: SnapshotAge;
 }
@@ -80,6 +84,11 @@ export interface DiskLensOptions {
   /** For tests: stands in for the real Scan. */
   scanner?: typeof scan;
   now?: () => number;
+  /**
+   * Whether a quick Rescan may show a UAC prompt on Windows (default true). The MCP server says no: an
+   * Agent's Scan shouldn't stop at a prompt, so there quick Rescans use only the scheduled task.
+   */
+  adminPrompts?: boolean;
 }
 
 interface LiveJob {
@@ -92,6 +101,7 @@ export class DiskLens {
   readonly store: SnapshotStore;
   private readonly scanner: typeof scan;
   private readonly now: () => number;
+  private readonly adminPrompts: boolean;
   private readonly jobs = new Map<string, LiveJob>();
   private queue: Promise<void> = Promise.resolve();
 
@@ -99,6 +109,7 @@ export class DiskLens {
     this.store = options.store ?? new SnapshotStore(options.dataDir);
     this.scanner = options.scanner ?? scan;
     this.now = options.now ?? Date.now;
+    this.adminPrompts = options.adminPrompts ?? true;
   }
 
   get dataDir(): string {
@@ -180,10 +191,14 @@ export class DiskLens {
     live.started = this.now();
     Object.assign(job, { status: "running", phase: "scanning", startedAt: new Date(live.started).toISOString(), items: 0 });
     let result: ScanResult;
+    const config = this.config();
+    const quick = config.quickRescans && changeLogSupported();
+    const canElevate = process.platform === "win32" && (config.quickRescansAdmin === "task" || this.adminPrompts);
     try {
       result = await this.scanner(job.root, {
         store: this.store,
-        config: this.config(),
+        config,
+        ...(quick && { quick, ...(canElevate && { elevated: elevatedReader(config.quickRescansAdmin, { dataDir: this.dataDir }) }) }),
         sequential: this.onSpinningDrive(job.root),
         onProgress: (p) => {
           Object.assign(job, { phase: p.phase, items: p.items, expectedItems: p.expectedItems });
@@ -201,6 +216,7 @@ export class DiskLens {
       elapsedMs: result.durationMs,
       items: result.snapshot.meta.items,
       unreadable: result.unreadable,
+      ...(result.quick && { quick: result.quick }),
     });
   }
 

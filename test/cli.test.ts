@@ -153,6 +153,24 @@ describe("disklens CLI", () => {
     expect((await run(lens, "config", "set", "colour", "red")).code).toBe(2);
   });
 
+  it("turns quick Rescans on with the warning, and off; Linux has none", async () => {
+    const lens = new DiskLens({ dataDir: tempDir() });
+    const on = await run(lens, "config", "set", "quickRescans", "true");
+    if (process.platform === "linux") {
+      expect(on.code).toBe(1);
+      expect(on.stdout).toContain("Linux has no change log");
+      expect(lens.config().quickRescans).toBe(false);
+      return;
+    }
+    // Prompt mode without --grow-journal changes nothing on the drive, so no admin prompt is needed.
+    expect(on).toMatchObject({ code: 0, stdout: "quickRescans = true\n" });
+    expect(on.stderr).toContain("sends nothing anywhere");
+    expect(on.stderr).toContain("between you and that provider");
+    expect(lens.config().quickRescans).toBe(true);
+    expect((await run(lens, "config", "set", "quickRescansAdmin", "servce")).code).toBe(1);
+    expect((await run(lens, "config", "set", "quickRescans", "false")).stdout).toBe("quickRescans = false\n");
+  });
+
   it("scans with progress on stderr and prints the finished Scan", async () => {
     const store = newStore();
     const scanner = async (root: string, options: ScanOptions = {}): Promise<ScanResult> => {

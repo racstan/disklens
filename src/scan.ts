@@ -92,7 +92,7 @@ export async function scan(rootInput: string, options: ScanOptions = {}): Promis
       }
     }
     // Saved before the walk, so what changes during it is read again by the next quick Rescan.
-    const position = changeLogSupported() ? await log.currentPosition(root) : null;
+    const position = options.changeLog || changeLogSupported() ? await log.currentPosition(root) : null;
     const result = await fullScan(root, previous, position, { config, store, options });
     return options.quick ? { ...result, quick: { used: false, fellBackBecause } } : result;
   } finally {

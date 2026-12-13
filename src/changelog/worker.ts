@@ -23,8 +23,8 @@ export interface ReadRequest {
 export interface SetupRequest {
   op: "setup";
   id: string;
-  /** Sets the change log's size on a drive (`fsutil usn createjournal`). */
-  journal?: { volume: string; maxBytes: number; deltaBytes: number };
+  /** Sets the change log's size on drives (`fsutil usn createjournal`). */
+  journals?: { volume: string; maxBytes: number; deltaBytes: number }[];
   /** Installs the scheduled task from this XML, or removes it. */
   task?: { name: string; xml: string } | { name: string; remove: true };
 }
@@ -48,13 +48,15 @@ export function parseRequest(text: string): WorkerRequest {
   }
   if (r.op === "setup") {
     const out: SetupRequest = { op: "setup", id: r.id };
-    const j = r.journal as Record<string, unknown> | undefined;
-    if (j) {
-      if (typeof j.volume !== "string" || !/^[A-Za-z]$/.test(j.volume)) throw new Error("bad volume");
-      for (const k of ["maxBytes", "deltaBytes"] as const) {
-        if (!Number.isSafeInteger(j[k]) || (j[k] as number) <= 0) throw new Error(`bad ${k}`);
-      }
-      out.journal = { volume: j.volume, maxBytes: j.maxBytes as number, deltaBytes: j.deltaBytes as number };
+    if (r.journals !== undefined) {
+      if (!Array.isArray(r.journals) || r.journals.length > 26) throw new Error("bad journals");
+      out.journals = (r.journals as Record<string, unknown>[]).map((j) => {
+        if (typeof j.volume !== "string" || !/^[A-Za-z]$/.test(j.volume)) throw new Error("bad volume");
+        for (const k of ["maxBytes", "deltaBytes"] as const) {
+          if (!Number.isSafeInteger(j[k]) || (j[k] as number) <= 0) throw new Error(`bad ${k}`);
+        }
+        return { volume: j.volume, maxBytes: j.maxBytes as number, deltaBytes: j.deltaBytes as number };
+      });
     }
     const t = r.task as Record<string, unknown> | undefined;
     if (t) {
@@ -71,8 +73,7 @@ export function parseRequest(text: string): WorkerRequest {
 async function handle(request: WorkerRequest): Promise<ChangeLogRead | SetupResult> {
   if (request.op === "read") return readChangesSince(request.root, request.since);
   try {
-    if (request.journal) {
-      const { volume, maxBytes, deltaBytes } = request.journal;
+    for (const { volume, maxBytes, deltaBytes } of request.journals ?? []) {
       execFileSync("fsutil", ["usn", "createjournal", `m=${maxBytes}`, `a=${deltaBytes}`, `${volume}:`], { stdio: "pipe", windowsHide: true });
     }
     if (request.task && "remove" in request.task) {

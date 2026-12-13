@@ -158,7 +158,9 @@ export function renderGrowth(result: GrowthResult): string {
 function jobRow(j: ScanJob): string[] {
   const items = j.items !== undefined ? count(j.items) + (j.status === "running" && j.expectedItems ? ` of ~${count(j.expectedItems)}` : "") : "";
   const status = j.status === "running" && j.phase ? `${j.status} (${j.phase})` : j.status;
-  const note = j.error ?? (j.otherProcess ? `run by process ${j.otherProcess}` : j.unreadable ? `${count(j.unreadable)} folders unreadable` : "");
+  const quick = j.quick ? (j.quick.used ? `quick: ${count(j.quick.changes ?? 0)} changes` : `full Scan: ${j.quick.fellBackBecause ?? ""}`) : "";
+  const unreadable = j.unreadable ? `${count(j.unreadable)} folders unreadable` : "";
+  const note = j.error ?? (j.otherProcess ? `run by process ${j.otherProcess}` : [quick, unreadable].filter(Boolean).join("; "));
   return [j.root, status, items, ms(j.elapsedMs), j.snapshot?.age ?? "none", note];
 }
 

@@ -151,8 +151,8 @@ export function taskXml(options: ElevateOptions & { user?: string }): string {
 }
 
 export interface SetupChange {
-  /** Set the drive's change log to this size (and growth step), in bytes. */
-  journal?: { volume: string; maxBytes: number; deltaBytes: number };
+  /** Set drives' change logs to these sizes (and growth steps), in bytes. */
+  journals?: { volume: string; maxBytes: number; deltaBytes: number }[];
   /** Install the scheduled task, or remove it. */
   task?: "install" | "remove";
 }
@@ -160,7 +160,7 @@ export interface SetupChange {
 /** Makes the setting's one-time changes behind one UAC prompt. */
 export async function setUp(change: SetupChange, options: ElevateOptions & { name?: string }): Promise<SetupResult> {
   const request: SetupRequest = { op: "setup", id: randomUUID() };
-  if (change.journal) request.journal = change.journal;
+  if (change.journals?.length) request.journals = change.journals;
   const name = options.name ?? taskName();
   if (change.task === "install") request.task = { name, xml: taskXml(options) };
   if (change.task === "remove") request.task = { name, remove: true };

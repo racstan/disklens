@@ -5,14 +5,22 @@ import { ConfigError, DEFAULT_CONFIG, dataDir, loadConfig, normalizeConfig, save
 import { tempDir } from "./helpers.ts";
 
 describe("config", () => {
-  it("defaults: Keep Snapshots on, Disk usage, 1 MB index minimum, 90-day stale age, nothing ignored", () => {
+  it("defaults: Keep Snapshots on, Disk usage, 1 MB index minimum, 90-day stale age, nothing ignored, quick Rescans off", () => {
     expect(loadConfig(tempDir())).toEqual({
       keepSnapshots: true,
       sizeType: "disk",
       indexMinFileSize: 1024 * 1024,
       staleAgeDays: 90,
       ignoredFolders: [],
+      quickRescans: false,
+      quickRescansAdmin: "prompt",
     });
+  });
+
+  it("checks the quick Rescan settings", () => {
+    expect(normalizeConfig({ quickRescans: true, quickRescansAdmin: "task" })).toMatchObject({ quickRescans: true, quickRescansAdmin: "task" });
+    expect(() => normalizeConfig({ quickRescans: "yes" })).toThrow(ConfigError);
+    expect(() => normalizeConfig({ quickRescansAdmin: "service" })).toThrow(ConfigError);
   });
 
   it("saves changes and reads them back, keeping the rest", () => {
