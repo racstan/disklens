@@ -1,7 +1,7 @@
 // Turning quick Rescans on and off (docs/adr/0005). On Windows, turning them on can make the drives'
-// change logs bigger and install the scheduled task, behind one UAC prompt; turning them off puts the
-// sizes back and removes the task. What was changed is kept in <data folder>/changelog/state.json so it
-// can be undone. On macOS it's only the setting. Linux has no change log.
+// change logs bigger and install the scheduled task, behind one UAC prompt; turning them off removes the
+// task, and the change logs stay big (NTFS can't shrink one in place). What was changed is recorded in
+// <data folder>/changelog/state.json. On macOS it's only the setting. Linux has no change log.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Config, saveConfig } from "../config.js";
@@ -30,7 +30,7 @@ export function quickRescanWarning(platform: NodeJS.Platform = process.platform)
 }
 
 interface State {
-  /** Change logs DiskLens made bigger, with the size each had before. */
+  /** Change logs DiskLens made bigger, with the size each had before (kept as a record: they stay big). */
   journals: { volume: string; maxBytes: number; deltaBytes: number }[];
   /** Whether DiskLens installed the scheduled task. */
   task: boolean;
@@ -118,17 +118,18 @@ export async function enableQuickRescans(options: EnableOptions, ctx: ElevateOpt
 }
 
 /**
- * Turns quick Rescans off. On Windows it also puts back the change logs' sizes and removes the task,
- * behind one UAC prompt; if that's declined the setting is still off, and the undo is offered again
- * next time.
+ * Turns quick Rescans off. On Windows it also removes the scheduled task, behind one UAC prompt; if
+ * that's declined the setting is still off, and the removal is offered again next time. Change logs
+ * made bigger stay that size: NTFS can grow a journal in place but not shrink it, and deleting it to
+ * start smaller would wipe the history that backup tools and Windows Search read.
  */
 export async function disableQuickRescans(ctx: ElevateOptions & { config: Config }): Promise<ChangeResult> {
   const config = saveConfig({ quickRescans: false }, ctx.dataDir);
   if (process.platform !== "win32") return { ok: true, config };
   const state = loadState(ctx.dataDir);
-  if (state.journals.length === 0 && !state.task) return { ok: true, config };
-  const result = await setUp({ journals: state.journals, ...(state.task ? { task: "remove" as const } : {}) }, ctx);
-  if (!result.ok) return { ok: false, error: `Quick Rescans are off, but the drive changes couldn't be undone: ${result.error}`, config };
-  saveState(ctx.dataDir, { journals: [], task: false });
+  if (!state.task) return { ok: true, config };
+  const result = await setUp({ task: "remove" }, ctx);
+  if (!result.ok) return { ok: false, error: `Quick Rescans are off, but the background task couldn't be removed: ${result.error}`, config };
+  saveState(ctx.dataDir, { ...state, task: false });
   return { ok: true, config };
 }
