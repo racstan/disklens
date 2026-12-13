@@ -3,10 +3,10 @@
 ## r1 Huge JSON from full-drive scans
 - likelihood: high
 - impact: medium
-- reduce it by: gdu's JSON is stream-parsed entry by entry into SQLite (never JSON.parse'd whole); C:\Programming (1.3M items, 100 MB) indexes in about 5 s after gdu finishes. A full C:\ scan is not yet measured.
+- reduce it by: Stream-parse gdu output straight into SQLite (never JSON.parse the whole file); test on all of C:\ (~330 MB) early.
 - owner: your AI
 - goals: scan-index-culprits
-- status: reduced
+- status: open
 
 ## r2 Unsigned gdu.exe flagged by antivirus
 - likelihood: medium
@@ -19,7 +19,7 @@
 ## r3 Culprit rules mislabel live folders
 - likelihood: medium
 - impact: medium
-- reduce it by: Rules need name plus surroundings (target only next to Cargo.toml/pom.xml, caches only at exact home paths), outermost match wins, Stale only when the project's .git-level folder has no change outside the Culprit. Tested on look-alikes and on a real scan of C:\Programming: 134 Culprits, none mislabelled.
+- reduce it by: Conservative match rules with tests on real folders, Stale marking, and read-only design so a wrong label never deletes anything.
 - owner: your AI
 - goals: scan-index-culprits
-- status: reduced
+- status: open
