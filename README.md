@@ -36,6 +36,22 @@ npm install -g disklens
 
 Or run it without installing: `npx disklens <command>`.
 
+With no Node installed, use the Python package, which brings its own Node.js and the gdu binary for your computer:
+
+```sh
+pipx install disklens        # or run it once: uvx disklens scan ~
+```
+
+Or in Docker, for the CLI and the MCP server (the image is `rachitasthana/disklens`, also `ghcr.io/racstan/disklens`, for Intel/AMD and ARM Linux). Mount the folder to scan **read-only** on `/scan`, and a volume on `/data` to keep the Snapshots between runs:
+
+```sh
+docker run --rm -v "$HOME:/scan:ro" -v disklens:/data rachitasthana/disklens scan /scan
+docker run --rm -v disklens:/data rachitasthana/disklens largest --under /scan
+docker run -i --rm -v "$HOME:/scan:ro" -v disklens:/data rachitasthana/disklens mcp   # the MCP server on stdio
+```
+
+The Dashboard (`disklens ui`) listens on 127.0.0.1 only, so it is not available from the container: use npm or pipx for it. A container sees only what you mount, and reads files as the image's `node` user; add `--user "$(id -u):$(id -g)"` to read files only you can.
+
 ## Read-only
 
 DiskLens never deletes, moves or changes your files, from the CLI or from an AI agent over MCP. It

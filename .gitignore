@@ -10,3 +10,11 @@ npm/
 .cache/
 build/
 release/
+
+# Made by npm run build:python
+python/src/disklens/app/
+python/src/disklens/_version.py
+python/LICENSE.md
+python/THIRD_PARTY_NOTICES.md
+python/dist/
+__pycache__/
