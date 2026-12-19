@@ -1,0 +1,46 @@
+# The Python package of disklens: the same program as on npm, run with Node from the nodejs-wheel-binaries
+# package, so `uvx disklens` works with no Node installed.
+# Build it with `npm run build:python` from the repository's folder, never from here directly:
+# that script puts the built program in src/disklens/app and writes the version.
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "disklens"
+dynamic = ["version"]
+description = "Explains where your disk space went, for people and AI agents: a CLI, an MCP server and a local dashboard, built on gdu. Read-only: it never deletes anything."
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "Rachit Asthana" }]
+requires-python = ">=3.9"
+dependencies = ["nodejs-wheel-binaries>=22.13"]
+keywords = ["disk", "disk-usage", "disk-space", "gdu", "mcp", "mcp-server", "agent"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/racstan/disklens#readme"
+Source = "https://github.com/racstan/disklens"
+Issues = "https://github.com/racstan/disklens/issues"
+
+[project.scripts]
+disklens = "disklens:main"
+
+[tool.hatch.version]
+path = "src/disklens/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/disklens"]
+# app/ and _version.py are made by the build script and kept out of git, so name them here.
+artifacts = ["src/disklens/app/**", "src/disklens/_version.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/disklens", "README.md", "LICENSE.md", "THIRD_PARTY_NOTICES.md"]
+artifacts = ["src/disklens/app/**", "src/disklens/_version.py"]

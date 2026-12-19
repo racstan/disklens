@@ -39,6 +39,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/build-ui.mjs",
+    "build:python": "npm run build && node scripts/build-python.mjs",
     "dev:ui": "node scripts/build-ui.mjs --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/ui",

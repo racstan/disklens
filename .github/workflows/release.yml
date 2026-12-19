@@ -1,7 +1,11 @@
-# Publishes a release when a version tag (v0.0.2) is pushed, through npm's trusted publishing: no token
-# or one-time code, because npm trusts this workflow file (set up on each of the seven packages'
-# Settings page on npmjs.com: racstan / disklens / release.yml). Publishes the six @disklens/gdu-*
+# Publishes a release when a version tag (v0.0.2) is pushed, to npm, PyPI and the Docker image (ghcr.io, and Docker Hub).
+# npm: trusted publishing: no token or one-time code, because npm trusts this workflow file (set up on each of the
+# seven packages' Settings page on npmjs.com: racstan / disklens / release.yml). Publishes the six @disklens/gdu-*
 # packages first, then disklens. A version already on npm is skipped, so a failed run can be repeated.
+# PyPI: Trusted Publishing (no token; pypi.org trusts this workflow file for the project disklens). The wheel carries
+# Node.js (nodejs-wheel-binaries) and the gdu binaries of all six platforms.
+# ghcr.io: the workflow's own GITHUB_TOKEN. Docker Hub: secret DOCKERHUB_TOKEN (Read & Write); skipped without it.
+# Each target is skipped when that version is already published, so a re-run is safe.
 # "Run workflow" on the Actions tab publishes the version in package.json.
 name: Release
 
@@ -18,9 +22,17 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  PACKAGE: disklens
+  IMAGE: rachitasthana/disklens
+  GHCR_IMAGE: ghcr.io/racstan/disklens
+
 jobs:
   release:
+    name: npm
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -32,6 +44,7 @@ jobs:
       - run: npm install -g npm@11.21.1
 
       - name: Check the versions agree
+        id: version
         run: |
           version=$(node -p "require('./package.json').version")
           # Only the six gdu packages are released with disklens; other optional dependencies (koffi) keep their own versions.
@@ -44,6 +57,7 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"; exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
@@ -66,3 +80,116 @@ jobs:
           }
           for t in release/disklens-gdu-*.tgz; do publish "$t"; done
           publish "$(ls release/disklens-[0-9]*.tgz)"
+
+  pypi:
+    name: PyPI
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # PyPI Trusted Publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Already on PyPI?
+        id: published
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/disklens/$VERSION/json")" = "200" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "disklens $VERSION is already on PyPI: skipping PyPI."
+          fi
+      - if: steps.published.outputs.skip != 'true'
+        run: npm ci
+      - name: Build the Python package
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          npm run build:python
+          python -m pip install --quiet build==1.3.0
+          python -m build python
+          py=$(python -c "import runpy; print(runpy.run_path('python/src/disklens/_version.py')['__version__'])")
+          echo "Built disklens $py for PyPI."
+      - name: Publish to PyPI
+        id: publish
+        if: steps.published.outputs.skip != 'true'
+        continue-on-error: true # a missing PyPI publisher must not fail the release; the warning below says what to do
+        uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
+          packages-dir: python/dist/
+      - name: PyPI was skipped
+        if: steps.publish.outcome == 'failure'
+        run: |
+          echo "::warning::Publishing to PyPI failed. If this is the first release, add a pending publisher on pypi.org (project disklens, owner racstan, repository disklens, workflow release.yml) and re-run this workflow."
+
+  docker:
+    name: Docker image
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # ghcr.io
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: env.HUB_TOKEN != ''
+        uses: docker/login-action@v4
+        with:
+          username: rachitasthana
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Built once: a version already on ghcr.io is copied to Docker Hub as it is; one on both is skipped.
+      - name: Check where the image is already published
+        id: exists
+        run: |
+          if docker manifest inspect "$GHCR_IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "$GHCR_IMAGE:$VERSION is already published."
+            echo "ghcr=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$HUB_TOKEN" ]; then
+            echo "::warning::No DOCKERHUB_TOKEN secret, so the image is not published to Docker Hub."
+            echo "hub=skip" >> "$GITHUB_OUTPUT"
+          elif docker manifest inspect "docker.io/$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "$IMAGE:$VERSION is already on Docker Hub."
+            echo "hub=skip" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Wait until npm serves the package (the image installs it from npm)
+        if: steps.exists.outputs.ghcr != 'true'
+        run: |
+          url="https://registry.npmjs.org/$PACKAGE/-/$PACKAGE-$VERSION.tgz"
+          for _ in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' "$url")" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url was not available after 10 minutes"
+          exit 1
+      - if: steps.exists.outputs.ghcr == 'true' && steps.exists.outputs.hub != 'skip'
+        name: Copy the published image to Docker Hub
+        run: docker buildx imagetools create -t "docker.io/$IMAGE:$VERSION" -t "docker.io/$IMAGE:latest" "$GHCR_IMAGE:$VERSION"
+      - name: Build and push (Intel/AMD and ARM)
+        if: steps.exists.outputs.ghcr != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
+          push: true
+          tags: |
+            ${{ env.GHCR_IMAGE }}:${{ env.VERSION }}
+            ${{ env.GHCR_IMAGE }}:latest
+            ${{ steps.exists.outputs.hub != 'skip' && format('docker.io/{0}:{1}', env.IMAGE, env.VERSION) || '' }}
+            ${{ steps.exists.outputs.hub != 'skip' && format('docker.io/{0}:latest', env.IMAGE) || '' }}
